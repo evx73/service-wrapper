@@ -335,16 +335,16 @@ int APIENTRY _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
                         HKEY config = nullptr;
                         PSECURITY_DESCRIPTOR descriptor = nullptr;
                         if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                            L"D:P(A;;KA;;;SY)(A;;KA;;;BA)(A;;KR;;;LS)", SDDL_REVISION_1,
+                            L"O:BAD:P(A;;KA;;;SY)(A;;KA;;;BA)(A;;KR;;;LS)", SDDL_REVISION_1,
                             &descriptor, nullptr))
                         {
                             SECURITY_ATTRIBUTES attributes = {sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
                             DWORD disposition = 0;
                             result = RegCreateKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, nullptr,
-                                REG_OPTION_NON_VOLATILE, KEY_SET_VALUE | WRITE_DAC, &attributes, &config, &disposition);
+                                REG_OPTION_NON_VOLATILE, KEY_SET_VALUE | WRITE_DAC | WRITE_OWNER, &attributes, &config, &disposition);
                             if (result == ERROR_SUCCESS)
                             {
-                                result = RegSetKeySecurity(config, DACL_SECURITY_INFORMATION |
+                                result = RegSetKeySecurity(config, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION |
                                     PROTECTED_DACL_SECURITY_INFORMATION, descriptor);
                                 if (result != ERROR_SUCCESS) { RegCloseKey(config); config = nullptr; }
                             }
