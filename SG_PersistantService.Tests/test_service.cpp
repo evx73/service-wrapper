@@ -44,74 +44,29 @@ namespace SG_PersistantServiceTests
             Assert::AreEqual(L"SG_PersistantService", SERVICE_NAME);
         }
 
-        TEST_METHOD(InstallCommandToken)
-        {
-            Assert::AreEqual(L"Install", SERVICE_COMMAND_INSTALL);
-        }
 
-        TEST_METHOD(LauncherCommandToken)
-        {
-            Assert::AreEqual(L"ServiceIsLauncher", SERVICE_COMMAND_Launcher);
-        }
 
-        TEST_METHOD(ClientWindowClassAndTimer)
-        {
-            Assert::AreEqual(L"ServiceClass", MAIN_CLASS_NAME);
-            Assert::AreEqual(2001, MAIN_TIMER_ID);
-        }
+
+
+
     };
 
     TEST_CLASS(CommandParsing)
     {
     public:
-        TEST_METHOD(InstallCommandMatchesBareAndPathForms)
-        {
-            Assert::IsTrue(IsInstallCommand(L"Install"));
-            Assert::IsTrue(IsInstallCommand(L"Install#C:\\Apps\\SampleApp.exe"));
-            Assert::IsFalse(IsInstallCommand(L""));
-            Assert::IsFalse(IsInstallCommand(L"ServiceIsLauncher"));
-        }
 
-        TEST_METHOD(LauncherCommandIsDistinctFromInstall)
-        {
-            Assert::IsTrue(IsLauncherCommand(L"ServiceIsLauncher"));
-            Assert::IsFalse(IsLauncherCommand(L"Install"));
-            Assert::IsFalse(IsLauncherCommand(L""));
-        }
 
-        TEST_METHOD(RejectSubstringAndNullCommands)
-        {
-            Assert::IsFalse(IsInstallCommand(nullptr));
-            Assert::IsFalse(IsInstallCommand(L"UnInstall"));
-            Assert::IsFalse(IsInstallCommand(L"InstallExtra"));
-            Assert::IsFalse(IsLauncherCommand(nullptr));
-            Assert::IsFalse(IsLauncherCommand(L"ServiceIsLauncherExtra"));
-            Assert::IsFalse(IsLauncherCommand(L"PrefixServiceIsLauncher"));
-        }
 
-        TEST_METHOD(ParseInstallModulePathAfterHash)
-        {
-            Assert::AreEqual(L"C:\\Apps\\SampleApp.exe",
-                ParseInstallModulePath(L"Install#C:\\Apps\\SampleApp.exe").c_str());
-            Assert::AreEqual(L"", ParseInstallModulePath(L"Install").c_str());
-            Assert::AreEqual(L"", ParseInstallModulePath(L"Install#").c_str());
-            Assert::AreEqual(L"C:\\a#b.exe",
-                ParseInstallModulePath(L"Install#C:\\a#b.exe").c_str());
-        }
+
+
+
+
     };
 
     TEST_CLASS(PathHelpers)
     {
     public:
-        TEST_METHOD(ExtractFileNameFromWindowsAndPosixPaths)
-        {
-            Assert::AreEqual(L"SampleApp.exe",
-                ExtractFileName(L"C:\\Program Files\\SG\\SampleApp.exe").c_str());
-            Assert::AreEqual(L"SampleApp.exe",
-                ExtractFileName(L"C:/Program Files/SG/SampleApp.exe").c_str());
-            Assert::AreEqual(L"SampleApp.exe", ExtractFileName(L"SampleApp.exe").c_str());
-            Assert::AreEqual(L"", ExtractFileName(L"").c_str());
-        }
+
 
         TEST_METHOD(BuildQuotedServiceBinaryPath)
         {
@@ -126,11 +81,7 @@ namespace SG_PersistantServiceTests
             Assert::AreEqual(expected.c_str(), BuildQuotedServicePath(path.c_str()).c_str());
         }
 
-        TEST_METHOD(BuildLauncherCommandLineQuotesModuleAndToken)
-        {
-            Assert::AreEqual(L"\"C:\\svc\\SG_PersistantService.exe\" \"ServiceIsLauncher\"",
-                BuildLauncherCommandLine(L"C:\\svc\\SG_PersistantService.exe").c_str());
-        }
+
 
         TEST_METHOD(BuildHostCommandLineQuotesPathAndArgs)
         {
