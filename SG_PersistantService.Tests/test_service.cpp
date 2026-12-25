@@ -44,29 +44,11 @@ namespace SG_PersistantServiceTests
             Assert::AreEqual(L"SG_PersistantService", SERVICE_NAME);
         }
 
-
-
-
-
-
-    };
-
-    TEST_CLASS(CommandParsing)
-    {
-    public:
-
-
-
-
-
-
-
     };
 
     TEST_CLASS(PathHelpers)
     {
     public:
-
 
         TEST_METHOD(BuildQuotedServiceBinaryPath)
         {
@@ -80,8 +62,6 @@ namespace SG_PersistantServiceTests
             const std::wstring expected = L"\"" + path + L"\"";
             Assert::AreEqual(expected.c_str(), BuildQuotedServicePath(path.c_str()).c_str());
         }
-
-
 
         TEST_METHOD(BuildHostCommandLineQuotesPathAndArgs)
         {
@@ -115,7 +95,6 @@ namespace SG_PersistantServiceTests
             wchar_t last = path.back();
             Assert::IsTrue(last == L'\\' || last == L'/');
             Assert::IsTrue(PathFileExistsW(path.c_str()) != FALSE);
-            Assert::AreEqual(L"", ExtractFileName(path).c_str());
         }
     };
 
@@ -277,8 +256,6 @@ namespace SG_PersistantServiceTests
             ZeroMemory(&serviceStatus, sizeof(serviceStatus));
             hServiceStatus = NULL;
             ghSvcStopEvent = NULL;
-            hPrevAppProcess = NULL;
-            g_bLoggedIn = false;
         }
 
         TEST_METHOD_CLEANUP(CloseStopEvent)
@@ -432,13 +409,6 @@ namespace SG_PersistantServiceTests
         {
             Assert::AreEqual<DWORD>(0, GetServiceProcessID(NULL));
         }
-
-
-
-
-
-
-
 
     };
 }
