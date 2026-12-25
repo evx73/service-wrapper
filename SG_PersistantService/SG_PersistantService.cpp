@@ -28,7 +28,7 @@ SERVICE_STATUS					serviceStatus;
 SERVICE_STATUS_HANDLE			hServiceStatus;
 HWND hWnd = NULL;
 HANDLE hPrevAppProcess =		NULL;
-static HANDLE sessionChanged = nullptr;
+HANDLE sessionChanged = nullptr;
 HANDLE ghSvcStopEvent =			NULL;
 
 std::wstring m_szExeToFind{L""};//The executable file name without the path (to be found in the process list)
