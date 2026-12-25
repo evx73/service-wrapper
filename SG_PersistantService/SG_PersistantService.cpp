@@ -388,10 +388,7 @@ std::wstring ExtractFileName(const std::wstring& szPath)
 
 std::wstring BuildQuotedServicePath(LPCWSTR szPath)
 {
-    TCHAR szServicePath[MAX_PATH] = { _T("\"") };
-    lstrcat(szServicePath, szPath);
-    lstrcat(szServicePath, _T("\""));
-    return szServicePath;
+    return std::wstring(L"\"") + szPath + L"\"";
 }
 
 std::wstring BuildLauncherCommandLine(LPCWSTR szCurModule)
