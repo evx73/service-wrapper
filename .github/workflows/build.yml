@@ -28,7 +28,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $name = 'WrapperSmoke-' + [guid]::NewGuid().ToString('N')
           $other = $name + '-second'
-          $wrapper = (Resolve-Path 'bin/x64/Release/SG_PersistantService.exe').Path
+          $wrapper = (Resolve-Path 'bin/x64/Release/service-wrapper.exe').Path
           $dir = Join-Path $env:ProgramFiles $name
           New-Item -ItemType Directory -Path $dir | Out-Null
           Copy-Item $wrapper (Join-Path $dir 'wrapper.exe')
@@ -124,7 +124,7 @@ jobs:
           $name = 'WrapperInteractive-' + [guid]::NewGuid().ToString('N')
           $dir = Join-Path $env:ProgramFiles $name
           New-Item -ItemType Directory -Path $dir | Out-Null
-          Copy-Item 'bin/x64/Release/SG_PersistantService.exe' (Join-Path $dir 'wrapper.exe')
+          Copy-Item 'bin/x64/Release/service-wrapper.exe' (Join-Path $dir 'wrapper.exe')
           try {
             foreach ($target in @($dir, (Join-Path $dir 'wrapper.exe'))) {
               icacls.exe $target /inheritance:r /grant:r '*S-1-5-32-544:(F)' '*S-1-5-18:(F)' '*S-1-5-19:(RX)'
@@ -169,5 +169,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: service-wrapper-x64
-          path: bin/x64/Release/SG_PersistantService.exe
+          path: bin/x64/Release/service-wrapper.exe
           if-no-files-found: error

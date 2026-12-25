@@ -52,8 +52,8 @@ namespace SG_PersistantServiceTests
 
         TEST_METHOD(BuildQuotedServiceBinaryPath)
         {
-            Assert::AreEqual(L"\"C:\\svc\\SG_PersistantService.exe\"",
-                BuildQuotedServicePath(L"C:\\svc\\SG_PersistantService.exe").c_str());
+            Assert::AreEqual(L"\"C:\\svc\\service-wrapper.exe\"",
+                BuildQuotedServicePath(L"C:\\svc\\service-wrapper.exe").c_str());
         }
 
         TEST_METHOD(BuildQuotedServiceBinaryPathLongInput)
