@@ -331,7 +331,7 @@ namespace SG_PersistantServiceTests
             Assert::IsNull(owner.Process());
         }
 
-        TEST_METHOD(JobCloseTerminatesOwnedChild)
+        TEST_METHOD(ResetReturnsOnlyAfterOwnedChildTerminates)
         {
             wchar_t systemDir[MAX_PATH] = {};
             Assert::IsTrue(GetSystemDirectoryW(systemDir, MAX_PATH) > 0);
@@ -352,7 +352,7 @@ namespace SG_PersistantServiceTests
             DWORD result = WAIT_FAILED;
             if (observer)
             {
-                result = WaitForSingleObject(observer, 10000);
+                result = WaitForSingleObject(observer, 0);
                 CloseHandle(observer);
             }
             Assert::IsTrue(duplicated != FALSE);
