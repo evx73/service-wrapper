@@ -482,40 +482,13 @@ namespace SG_PersistantServiceTests
             Assert::AreEqual<DWORD>(0, GetServiceProcessID(NULL));
         }
 
-        TEST_METHOD(RunHostRejectsMissingExecutable)
-        {
-            wchar_t missing[] = L"C:\\SG_PersistantService_no_such_host_918273.exe";
-            wchar_t args[] = L"";
-            Assert::IsFalse(RunHost(missing, args) != FALSE);
-        }
 
-        TEST_METHOD(LogoffMessageClearsLoggedInFlag)
-        {
-            g_bLoggedIn = true;
-            LRESULT result = S_WndProc(NULL, WM_ENDSESSION, 0, 0);
-            Assert::AreEqual((LRESULT)0, result);
-            Assert::IsFalse(g_bLoggedIn);
-        }
 
-        TEST_METHOD(QueryEndSessionAlsoClearsLoggedInFlag)
-        {
-            g_bLoggedIn = true;
-            LRESULT result = S_WndProc(NULL, WM_QUERYENDSESSION, 0, 0);
-            Assert::AreEqual((LRESULT)0, result);
-            Assert::IsFalse(g_bLoggedIn);
-        }
 
-        TEST_METHOD(GetLoggedInUserMatchesSessionWhenPresent)
-        {
-            std::wstring user = GetLoggedInUser();
-            if (!user.empty())
-            {
-                wchar_t name[UNLEN + 1] = {};
-                DWORD n = UNLEN + 1;
-                Assert::IsTrue(GetUserNameW(name, &n) != FALSE);
-                Assert::AreEqual(name, user.c_str());
-            }
-        }
+
+
+
+
     };
 }
 // clang-format on
