@@ -43,6 +43,16 @@ jobs:
               Write-Host (Get-Acl $target).Sddl
             }
             $installArgs = 'install {0} background "{1}" "{2}" "-t 127.0.0.1"' -f $name, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
+            # Deliberately insecure disposable fixture: never start the service.
+            icacls.exe $wrapper /grant '*S-1-5-32-545:(M)'
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot prepare negative ACL fixture' }
+            $rejected = Start-Process -FilePath $wrapper -ArgumentList $installArgs -Wait -PassThru
+            if ($rejected.ExitCode -ne 5 -or (Get-Service $name -ErrorAction SilentlyContinue)) {
+              throw "Writable wrapper was not rejected: $($rejected.ExitCode)"
+            }
+            icacls.exe $wrapper /remove:g '*S-1-5-32-545'
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot restore fixture ACL' }
+            Write-Host 'Writable wrapper rejected before service registration'
             $installer = Start-Process -FilePath $wrapper -ArgumentList $installArgs -Wait -PassThru
             if ($installer.ExitCode -ne 0) { throw "Install failed: $($installer.ExitCode)" }
             $secondArgs = 'install {0} background "{1}" "{2}" "-t 127.0.0.1"' -f $other, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
