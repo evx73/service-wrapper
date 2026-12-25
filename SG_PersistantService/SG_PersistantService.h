@@ -14,20 +14,10 @@ version 2.0	Nov 2022
 
 // Customizable values
 #define SERVICE_NAME				_T("SG_PersistantService")// Service name
-#define SERVICE_COMMAND_INSTALL		L"Install"				// The command line argument for installing the service
-
-#define SERVICE_COMMAND_Launcher	L"ServiceIsLauncher"	// Launcher command for NT service
-#define MAIN_CLASS_NAME				L"ServiceClass"			// Window class name for service client
-
-#define MAIN_TIMER_ID				2001
 
 extern SERVICE_STATUS serviceStatus;
 extern SERVICE_STATUS_HANDLE hServiceStatus;
 extern HANDLE ghSvcStopEvent;
-extern HANDLE hPrevAppProcess;
-extern bool g_bLoggedIn;
-extern std::wstring m_szExeToFind;
-extern std::wstring m_szExeToRun;
 
 void WriteToLog(LPCTSTR lpText, ...);
 std::wstring GetExePath();
@@ -37,16 +27,10 @@ LONG GetStringRegKey(HKEY hKey, const std::wstring& strValueName, std::wstring& 
 BOOL readStringFromRegistry(HKEY hKeyParent, PWCHAR subkey, PWCHAR valueName, std::wstring& readData);
 DWORD GetServiceProcessID(SC_HANDLE hService);
 
-bool IsInstallCommand(LPCWSTR command);
-bool IsLauncherCommand(LPCWSTR command);
-std::wstring ParseInstallModulePath(LPCWSTR command);
-std::wstring ExtractFileName(const std::wstring& szPath);
 std::wstring BuildQuotedServicePath(LPCWSTR szPath);
-std::wstring BuildLauncherCommandLine(LPCWSTR szCurModule);
 std::wstring BuildHostCommandLine(LPCWSTR hostExePath, LPCWSTR commandLineArguments);
 
 void ReportServiceStatus(DWORD, DWORD, DWORD);
 void WINAPI ServiceMain(DWORD dwArgCount, LPTSTR lpszArgValues[]);
 DWORD WINAPI CtrlHandlerEx(DWORD dwControl, DWORD dwEventType, LPVOID pEventData, LPVOID pUserData);
-
 
