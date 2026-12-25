@@ -186,6 +186,37 @@ namespace SG_PersistantServiceTests
             Assert::AreEqual(written, readBack.c_str());
         }
 
+        TEST_METHOD(RoundTripLongArguments)
+        {
+            TestKeyGuard guard;
+            wchar_t subkey[] = L"Software\\SG_PersistantService_UnitTests";
+            wchar_t valueName[] = L"Arguments";
+            std::wstring written(4096, L'x');
+            Assert::IsTrue(CreateRegistryKey(HKEY_CURRENT_USER, subkey) != FALSE);
+            Assert::IsTrue(writeStringInRegistry(HKEY_CURRENT_USER, subkey, valueName, &written[0]) != FALSE);
+            std::wstring readBack;
+            Assert::IsTrue(readStringFromRegistry(HKEY_CURRENT_USER, subkey, valueName, readBack) != FALSE);
+            Assert::AreEqual(written.c_str(), readBack.c_str());
+        }
+
+        TEST_METHOD(RejectNonStringConfiguration)
+        {
+            TestKeyGuard guard;
+            wchar_t subkey[] = L"Software\\SG_PersistantService_UnitTests";
+            wchar_t valueName[] = L"Path";
+            Assert::IsTrue(CreateRegistryKey(HKEY_CURRENT_USER, subkey) != FALSE);
+            HKEY key = nullptr;
+            Assert::AreEqual(ERROR_SUCCESS, RegOpenKeyExW(HKEY_CURRENT_USER, subkey, 0, KEY_SET_VALUE, &key));
+            DWORD number = 42;
+            LONG result = RegSetValueExW(key, valueName, 0, REG_DWORD,
+                reinterpret_cast<const BYTE*>(&number), sizeof(number));
+            RegCloseKey(key);
+            Assert::AreEqual(ERROR_SUCCESS, result);
+            std::wstring readBack = L"sentinel";
+            Assert::IsFalse(readStringFromRegistry(HKEY_CURRENT_USER, subkey, valueName, readBack) != FALSE);
+            Assert::AreEqual(L"sentinel", readBack.c_str());
+        }
+
         TEST_METHOD(GetStringRegKeyStripsSurroundingQuotes)
         {
             TestKeyGuard guard;
