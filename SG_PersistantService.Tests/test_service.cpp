@@ -133,10 +133,27 @@ namespace SG_PersistantServiceTests
 
         TEST_METHOD(BuildHostCommandLineQuotesPathAndArgs)
         {
-            Assert::AreEqual(L"\"C:\\Apps\\SampleApp.exe\" \"\"",
+            Assert::AreEqual(L"\"C:\\Apps\\SampleApp.exe\"",
                 BuildHostCommandLine(L"C:\\Apps\\SampleApp.exe", L"").c_str());
-            Assert::AreEqual(L"\"C:\\Apps\\SampleApp.exe\" \"--hidden\"",
+            Assert::AreEqual(L"\"C:\\Apps\\SampleApp.exe\" --hidden",
                 BuildHostCommandLine(L"C:\\Apps\\SampleApp.exe", L"--hidden").c_str());
+        }
+
+        TEST_METHOD(BuildHostCommandLinePreservesMultipleArguments)
+        {
+            const std::wstring command = BuildHostCommandLine(L"C:\\Apps\\SampleApp.exe", L"--name \"two words\" --hidden");
+            int argc = 0;
+            LPWSTR* argv = CommandLineToArgvW(command.c_str(), &argc);
+            Assert::IsNotNull(argv);
+            const int count = argc;
+            const std::wstring name = argc > 1 ? argv[1] : L"";
+            const std::wstring value = argc > 2 ? argv[2] : L"";
+            const std::wstring flag = argc > 3 ? argv[3] : L"";
+            LocalFree(argv);
+            Assert::AreEqual(4, count);
+            Assert::AreEqual(L"--name", name.c_str());
+            Assert::AreEqual(L"two words", value.c_str());
+            Assert::AreEqual(L"--hidden", flag.c_str());
         }
 
         TEST_METHOD(GetExePathReturnsDirectoryWithTrailingSlash)
