@@ -305,58 +305,23 @@ LONG GetStringRegKey(HKEY hKey, const std::wstring &strValueName, std::wstring &
 */
 BOOL readStringFromRegistry(HKEY hKeyParent, PWCHAR subkey, PWCHAR valueName, std::wstring& readData)
 {
-	HKEY hKey;
-	DWORD len = 1024;
-	DWORD readDataLen = len;
-	PWCHAR readBuffer = (PWCHAR)malloc(sizeof(PWCHAR) * len);
-	if (readBuffer == NULL)
-		return FALSE;
-	//Check if the registry exists
-	DWORD Ret = RegOpenKeyEx(
-		hKeyParent,
-		subkey,
-		0,
-		KEY_READ,
-		&hKey
-	);
-	if (Ret == ERROR_SUCCESS)
-	{
-		Ret = RegQueryValueEx(
-			hKey,
-			valueName,
-			NULL,
-			NULL,
-			(BYTE*)readBuffer,
-			&readDataLen
-		);
-		while (Ret == ERROR_MORE_DATA)
-		{
-			// Get a buffer that is big enough.
-			len += 1024;
-			readBuffer = (PWCHAR)realloc(readBuffer, len);
-			readDataLen = len;
-			Ret = RegQueryValueEx(
-				hKey,
-				valueName,
-				NULL,
-				NULL,
-				(BYTE*)readBuffer,
-				&readDataLen
-			);
-		}
-		if (Ret != ERROR_SUCCESS)
-		{
-			RegCloseKey(hKey);
-			return false;;
-		}
-		readData = readBuffer;
-		RegCloseKey(hKey);
-		return true;
-	}
-	else
-	{
-		return false;
-	}
+    DWORD bytes = 0;
+    LONG result = RegGetValueW(hKeyParent, subkey, valueName, RRF_RT_REG_SZ,
+        nullptr, nullptr, &bytes);
+    while (result == ERROR_SUCCESS || result == ERROR_MORE_DATA)
+    {
+        if (bytes < sizeof(wchar_t) || bytes % sizeof(wchar_t)) return FALSE;
+        std::wstring buffer(bytes / sizeof(wchar_t), L'\0');
+        result = RegGetValueW(hKeyParent, subkey, valueName, RRF_RT_REG_SZ,
+            nullptr, &buffer[0], &bytes);
+        if (result == ERROR_SUCCESS)
+        {
+            buffer.resize(wcslen(buffer.c_str()));
+            readData.swap(buffer);
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
 bool IsInstallCommand(LPCWSTR command)
