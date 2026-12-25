@@ -18,40 +18,14 @@ version 2.0	Nov 2022
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
 
-
-
 #define BUFFER_SIZE				1024
 #define DATETIME_BUFFER_SIZE	80
-#define SERVICE_REG_KEY			L"SOFTWARE\\SG_PersistantService"
-#define SERVICE_KEY_NAME		L"Path"
-#define EVENT_SUBSCRIBE_PATH	L"Security"
-#define EVENT_SUBSCRIBE_QUERY	L"Event/System[EventID=4624]"
 #define LOG_FILE_NAME			L"log.txt"
-
 
 SERVICE_STATUS					serviceStatus;
 SERVICE_STATUS_HANDLE			hServiceStatus;
 HANDLE sessionChanged = nullptr;
 HANDLE ghSvcStopEvent =			NULL;
-
-
-
-
-// A helper function to redirect output from printf / wprintf to the Console
-void enableConsole()
-{
-	//debug console
-	AllocConsole();
-	AttachConsole(GetCurrentProcessId());
-	HWND Handle = GetConsoleWindow();
-	// Make the Console window transparent
-	SetWindowLong(Handle, GWL_EXSTYLE, GetWindowLong(Handle, GWL_EXSTYLE) | WS_EX_LAYERED);
-	// Opacity = 0.5 = (255/2)
-	SetLayeredWindowAttributes(Handle, 0, 170, LWA_ALPHA);
-
-	FILE* consoleStream = nullptr;
-	freopen_s(&consoleStream, "CON", "w", stdout);
-}
 
 /**
  * GetExePath() - returns the full path of the current executable.
@@ -108,7 +82,6 @@ void WriteToLog(LPCTSTR lpText, ...)
 
 	vswprintf(buffer_in, BUFFER_SIZE, lpText, ptr);
 	va_end(ptr);
-
 
 	// store output message to buffer_out - enabled multiple parameters in swprintf
 	wchar_t buffer_out[BUFFER_SIZE];
@@ -247,20 +220,10 @@ BOOL readStringFromRegistry(HKEY hKeyParent, PWCHAR subkey, PWCHAR valueName, st
     return FALSE;
 }
 
-
-
-
-
-
-
-
-
 std::wstring BuildQuotedServicePath(LPCWSTR szPath)
 {
     return std::wstring(L"\"") + szPath + L"\"";
 }
-
-
 
 std::wstring BuildHostCommandLine(LPCWSTR hostExePath, LPCWSTR commandLineArguments)
 {
@@ -283,7 +246,6 @@ Service main routine.
 SG_WinService.exe Install				-	Service installation
 SG_WinService.exe ServiceIsLauncher		-	Start the client
 */
-
 
 static std::wstring instanceName = SERVICE_NAME;
 static std::wstring ConfigKey()
@@ -438,7 +400,6 @@ int APIENTRY _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
     return result;
 }
 #endif
-
 
 DWORD GetServiceProcessID(SC_HANDLE hService)
 {
@@ -685,5 +646,4 @@ DWORD WINAPI CtrlHandlerEx(DWORD dwControl, DWORD dwEventType, LPVOID pEventData
 	ReportServiceStatus(serviceStatus.dwCurrentState, NO_ERROR, 0);
 	return NO_ERROR;
 }
-
 
