@@ -78,6 +78,16 @@ namespace SG_PersistantServiceTests
             Assert::IsFalse(IsLauncherCommand(L""));
         }
 
+        TEST_METHOD(RejectSubstringAndNullCommands)
+        {
+            Assert::IsFalse(IsInstallCommand(nullptr));
+            Assert::IsFalse(IsInstallCommand(L"UnInstall"));
+            Assert::IsFalse(IsInstallCommand(L"InstallExtra"));
+            Assert::IsFalse(IsLauncherCommand(nullptr));
+            Assert::IsFalse(IsLauncherCommand(L"ServiceIsLauncherExtra"));
+            Assert::IsFalse(IsLauncherCommand(L"PrefixServiceIsLauncher"));
+        }
+
         TEST_METHOD(ParseInstallModulePathAfterHash)
         {
             Assert::AreEqual(L"C:\\Apps\\SampleApp.exe",
