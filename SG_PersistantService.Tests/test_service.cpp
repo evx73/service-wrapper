@@ -118,6 +118,13 @@ namespace SG_PersistantServiceTests
                 BuildQuotedServicePath(L"C:\\svc\\SG_PersistantService.exe").c_str());
         }
 
+        TEST_METHOD(BuildQuotedServiceBinaryPathLongInput)
+        {
+            const std::wstring path = L"C:\\" + std::wstring(512, L'a') + L".exe";
+            const std::wstring expected = L"\"" + path + L"\"";
+            Assert::AreEqual(expected.c_str(), BuildQuotedServicePath(path.c_str()).c_str());
+        }
+
         TEST_METHOD(BuildLauncherCommandLineQuotesModuleAndToken)
         {
             Assert::AreEqual(L"\"C:\\svc\\SG_PersistantService.exe\" \"ServiceIsLauncher\"",
