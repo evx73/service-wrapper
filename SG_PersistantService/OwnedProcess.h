@@ -60,6 +60,34 @@ public:
         return true;
     }
 
+    // A null token launches under the service identity. A supplied primary token
+    // launches in that token's session. Caller owns token and environment.
+    bool Launch(const wchar_t* executable, wchar_t* commandLine,
+                const wchar_t* directory, HANDLE token, void* environment)
+    {
+        Reset();
+        STARTUPINFOW startup = {};
+        startup.cb = sizeof(startup);
+        wchar_t desktop[] = L"winsta0\\default";
+        if (token) startup.lpDesktop = desktop;
+        PROCESS_INFORMATION child = {};
+        const DWORD flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT;
+        const BOOL created = token
+            ? CreateProcessAsUserW(token, executable, commandLine, nullptr, nullptr,
+                FALSE, flags, environment, directory, &startup, &child)
+            : CreateProcessW(executable, commandLine, nullptr, nullptr,
+                FALSE, flags, environment, directory, &startup, &child);
+        if (!created) return false;
+        if (!AdoptSuspended(child.hProcess))
+        {
+            const DWORD error = GetLastError();
+            CloseHandle(child.hThread);
+            SetLastError(error);
+            return false;
+        }
+        return Resume(child.hThread);
+    }
+
     void Reset()
     {
         if (job_) CloseHandle(job_);
