@@ -62,6 +62,11 @@ jobs:
               $child = Find-Child
             }
             if (!$child) { throw 'Child not launched' }
+            foreach ($p in @($child, $otherChild)) {
+              $sid = Invoke-CimMethod -InputObject $p -MethodName GetOwnerSid
+              if ($sid.ReturnValue -ne 0 -or $sid.Sid -ne 'S-1-5-19') { throw 'Background child is not LocalService' }
+            }
+            Write-Host 'Both background child identities verified as LocalService (S-1-5-19)'
             $old = $child.ProcessId
             Stop-Process -Id $old -Force
             $replacement = $null
@@ -131,6 +136,6 @@ jobs:
           path: TestResults/*.trx
       - uses: actions/upload-artifact@v4
         with:
-          name: service-wrapper-baseline-x64
+          name: service-wrapper-x64
           path: bin/x64/Release/SG_PersistantService.exe
           if-no-files-found: error
