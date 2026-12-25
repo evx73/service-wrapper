@@ -31,3 +31,9 @@ Commit 6ad8474a42d65f33d406448022b872c8ba063c47, Windows build 51765954953: 39/3
 ## Named background service verification
 
 Windows CI run 51767913869 (commit 2f9479977807b01d2ddc131d1a9acf35f686dc44) passed 41 native tests with zero compiler warnings/errors and a disposable SCM service lifecycle test: installation, start, ping child launch, forced child termination, automatic restart, service stop, child cleanup and service deletion. Configuration is stored per service under HKLM\\SYSTEM\\CurrentControlSet\\Services\\<NAME>\\Parameters. Background mode currently runs as LocalSystem. Interactive cross-session launch, ACL enforcement and simultaneous independent instances remain unverified. No live deployment performed.
+
+## Pruned implementation checkpoint
+
+Windows CI [run 51783140098](https://github.com/evx73/service-wrapper/actions/runs/51783140098), commit 2cfc2ed1970f8766cddbfaf932f9e2d478bc3d91: 25/25 native tests passed, zero warnings/errors, both runtime smoke tests completed and executable artifact uploaded. Legacy intermediate launcher, window watchdog, linked-token selection and unused dependencies have been removed. Background mode runs as LocalService; simultaneous independent instances, child restart and stop cleanup are verified. The installer rejects writable wrapper binaries and requires protected Program Files descendants. Registry configuration has a protected DACL. Commit 53d2f5a explicitly sets Administrators as owner; its build and background smoke test passed, with explicit ownership assertions added separately in cbd3806 (verification pending). Earlier checkpoints above are historical, not current behavior.
+
+Actual interactive child launch, ordinary-user identity, restart and logoff cleanup remain unverified: the hosted runner did not produce an interactive child. No live service migration or production approval has occurred.
