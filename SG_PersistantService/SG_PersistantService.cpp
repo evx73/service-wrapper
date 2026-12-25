@@ -359,12 +359,15 @@ BOOL readStringFromRegistry(HKEY hKeyParent, PWCHAR subkey, PWCHAR valueName, st
 
 bool IsInstallCommand(LPCWSTR command)
 {
-    return ::wcsstr(command, SERVICE_COMMAND_INSTALL) != NULL;
+    if (!command) return false;
+    const size_t length = wcslen(SERVICE_COMMAND_INSTALL);
+    return wcsncmp(command, SERVICE_COMMAND_INSTALL, length) == 0 &&
+        (command[length] == L'\0' || command[length] == L'#');
 }
 
 bool IsLauncherCommand(LPCWSTR command)
 {
-    return ::wcsstr(command, SERVICE_COMMAND_Launcher) != NULL;
+    return command && wcscmp(command, SERVICE_COMMAND_Launcher) == 0;
 }
 
 std::wstring ParseInstallModulePath(LPCWSTR command)
