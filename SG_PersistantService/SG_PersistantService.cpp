@@ -409,9 +409,12 @@ std::wstring BuildHostCommandLine(LPCWSTR hostExePath, LPCWSTR commandLineArgume
     commandLine.reserve(1024);
     commandLine += L"\"";
     commandLine += hostExePath;
-    commandLine += L"\" \"";
-    commandLine += commandLineArguments;
     commandLine += L"\"";
+    if (commandLineArguments && *commandLineArguments)
+    {
+        commandLine += L" ";
+        commandLine += commandLineArguments;
+    }
     return commandLine;
 }
 
