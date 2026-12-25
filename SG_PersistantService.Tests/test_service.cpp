@@ -5,6 +5,7 @@
 #include "stdafx.h"
 #include "CppUnitTest.h"
 #include "SG_PersistantService.h"
+#include "OwnedProcess.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -346,6 +347,49 @@ namespace SG_PersistantServiceTests
             DWORD result = CtrlHandlerEx(SERVICE_CONTROL_SESSIONCHANGE, WTS_SESSION_LOGOFF, NULL, NULL);
             Assert::AreEqual<DWORD>(NO_ERROR, result);
             Assert::IsNull(hPrevAppProcess);
+        }
+    };
+
+    TEST_CLASS(OwnedProcessLifecycle)
+    {
+    public:
+        TEST_METHOD(EmptyOwnerIsSafe)
+        {
+            OwnedProcess owner;
+            Assert::IsNull(owner.Process());
+            Assert::IsFalse(owner.AdoptSuspended(nullptr));
+            owner.Reset();
+            Assert::IsNull(owner.Process());
+        }
+
+        TEST_METHOD(JobCloseTerminatesOwnedChild)
+        {
+            wchar_t systemDir[MAX_PATH] = {};
+            Assert::IsTrue(GetSystemDirectoryW(systemDir, MAX_PATH) > 0);
+            const std::wstring executable = std::wstring(systemDir) + L"\\cmd.exe";
+            STARTUPINFOW startup = {};
+            startup.cb = sizeof(startup);
+            PROCESS_INFORMATION child = {};
+            Assert::IsTrue(CreateProcessW(executable.c_str(), nullptr, nullptr, nullptr,
+                FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr,
+                &startup, &child) != FALSE);
+            CloseHandle(child.hThread);
+            HANDLE observer = nullptr;
+            const BOOL duplicated = DuplicateHandle(GetCurrentProcess(), child.hProcess,
+                GetCurrentProcess(), &observer, SYNCHRONIZE, FALSE, 0);
+            OwnedProcess owner;
+            const bool adopted = owner.AdoptSuspended(child.hProcess);
+            owner.Reset();
+            DWORD result = WAIT_FAILED;
+            if (observer)
+            {
+                result = WaitForSingleObject(observer, 10000);
+                CloseHandle(observer);
+            }
+            Assert::IsTrue(duplicated != FALSE);
+            Assert::IsTrue(adopted);
+            Assert::AreEqual<DWORD>(WAIT_OBJECT_0, result);
+            Assert::IsNull(owner.Process());
         }
     };
 
