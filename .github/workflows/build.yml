@@ -33,7 +33,7 @@ jobs:
           Copy-Item $wrapper (Join-Path $dir 'wrapper.exe')
           $wrapper = Join-Path $dir 'wrapper.exe'
           try {
-            $installArgs = "install $name background `"$env:SystemRoot\System32\ping.exe`" `"$env:SystemRoot\System32`" `"-t 127.0.0.1`"
+            $installArgs = 'install {0} background "{1}" "{2}" "-t 127.0.0.1"' -f $name, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
             $installer = Start-Process -FilePath $wrapper -ArgumentList $installArgs -Wait -PassThru
             if ($installer.ExitCode -ne 0) { throw "Install failed: $($installer.ExitCode)" }
             Start-Service $name
