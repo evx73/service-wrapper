@@ -46,13 +46,7 @@ std::wstring BuildLauncherCommandLine(LPCWSTR szCurModule);
 std::wstring BuildHostCommandLine(LPCWSTR hostExePath, LPCWSTR commandLineArguments);
 
 void ReportServiceStatus(DWORD, DWORD, DWORD);
-void WINAPI InstallService();
-void ImpersonateActiveUserAndRun(WCHAR* path, WCHAR* args);
-std::wstring GetLoggedInUser();
 void WINAPI ServiceMain(DWORD dwArgCount, LPTSTR lpszArgValues[]);
 DWORD WINAPI CtrlHandlerEx(DWORD dwControl, DWORD dwEventType, LPVOID pEventData, LPVOID pUserData);
-DWORD WINAPI AppMainFunction();
-BOOL RunHost(LPWSTR HostExePath,LPWSTR CommandLineArguments);
-LRESULT CALLBACK S_WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
 
