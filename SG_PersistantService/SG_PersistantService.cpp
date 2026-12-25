@@ -173,24 +173,7 @@ BOOL writeStringInRegistry(HKEY hKeyParent, PWCHAR subkey, PWCHAR valueName, PWC
 	return FALSE;
 }
 
-LONG GetStringRegKey(HKEY hKey, const std::wstring &strValueName, std::wstring &strValue, const std::wstring &strDefaultValue)
-{
-	strValue = strDefaultValue;
-	TCHAR szBuffer[MAX_PATH];
-	DWORD dwBufferSize = sizeof(szBuffer);
-	ULONG nError;
-	nError = RegQueryValueEx(hKey, strValueName.c_str(), 0, NULL, (LPBYTE)szBuffer, &dwBufferSize);
-	if (nError == ERROR_SUCCESS)
-	{
-		strValue = szBuffer;
-		if (strValue.front() == _T('"') && strValue.back() == _T('"'))
-		{
-			strValue.erase(0, 1); // erase the first character
-			strValue.erase(strValue.size() - 1); // erase the last character
-		}
-	}
-	return nError;
-}
+
 
 /*
 *  @param hKeyParent registy key under which subkey to be written ex. HKEY_LOCAL_MACHINE
@@ -401,19 +384,7 @@ int APIENTRY _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
 }
 #endif
 
-DWORD GetServiceProcessID(SC_HANDLE hService)
-{
-	SERVICE_STATUS_PROCESS  serviceStatus;
-	DWORD                   dwBytesNeeded;
 
-	DWORD result = ::QueryServiceStatusEx(hService
-		, SC_STATUS_PROCESS_INFO
-		, reinterpret_cast<unsigned char*>(&serviceStatus)
-		, sizeof(SERVICE_STATUS_PROCESS)
-		, &dwBytesNeeded);
-
-	return (result != 0) ? serviceStatus.dwProcessId : 0;
-}
 
 /*!
 Service installation
