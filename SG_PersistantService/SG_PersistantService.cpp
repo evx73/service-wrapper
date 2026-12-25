@@ -393,73 +393,80 @@ SG_WinService.exe ServiceIsLauncher		-	Start the client
 */
 
 
-#ifndef SG_UNITTEST
-int APIENTRY _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR lpszCmdLine, int nCmdShow)
+static std::wstring instanceName = SERVICE_NAME;
+static std::wstring ConfigKey()
 {
-	LPWSTR command = (LPTSTR)L"";
-	int argc;
-	std::wstring w_szLogFileName;
-	wchar_t **argv = CommandLineToArgvW(::GetCommandLineW(), &argc);
-	if (argc > 1)
-		command = argv[1];
+    return L"SYSTEM\\CurrentControlSet\\Services\\" + instanceName + L"\\Parameters";
+}
+static bool ValidInstanceName(const std::wstring& name)
+{
+    return !name.empty() && name.size() <= 256 &&
+        name.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == std::wstring::npos;
+}
 
-	enableConsole();
-
-	WriteToLog(L"SG_PersistantService Windows Service: command = '%s'\n\n", command);
-	if (IsInstallCommand(command))
-	{
-		// Obtaining the full path of the service and adding the special service name quotations
-		TCHAR szPath[MAX_PATH] = { 0 };
-		BOOL status;
-		GetModuleFileName(NULL, szPath, MAX_PATH);
-
-		WriteToLog(L"Option 1 - Install");
-		m_szExeToRun = ParseInstallModulePath(command);
-		if(PathFileExists(m_szExeToRun.c_str()))
-		{
-			WriteToLog(L"[WatchDog] Install module path: %s\n", m_szExeToRun.c_str()); 
-
-			status = CreateRegistryKey(HKEY_LOCAL_MACHINE, (PWCHAR)SERVICE_REG_KEY); //create key
-			if (status != TRUE || !writeStringInRegistry(HKEY_LOCAL_MACHINE,
-                (PWCHAR)SERVICE_REG_KEY, (PWCHAR)SERVICE_KEY_NAME, &m_szExeToRun[0]))
+#ifndef SG_UNITTEST
+int APIENTRY _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
+{
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return GetLastError();
+    DWORD result = ERROR_INVALID_PARAMETER;
+    // install NAME interactive|background EXE WORKDIR [raw arguments]
+    if (argc >= 6 && argc <= 7 && wcscmp(argv[1], L"install") == 0 &&
+        ValidInstanceName(argv[2]) &&
+        (wcscmp(argv[3], L"interactive") == 0 || wcscmp(argv[3], L"background") == 0))
+    {
+        instanceName = argv[2];
+        if (!PathIsRelativeW(argv[4]) && !PathIsRelativeW(argv[5]) &&
+            PathFileExistsW(argv[4]) && PathIsDirectoryW(argv[5]))
+        {
+            wchar_t module[32768] = {};
+            DWORD length = GetModuleFileNameW(nullptr, module, _countof(module));
+            if (length && length < _countof(module))
             {
-                WriteToLog(L"Failed to persist application path");
-                LocalFree(argv);
-                return ERROR_WRITE_FAULT;
+                std::wstring image = BuildQuotedServicePath(module) + L" run " + instanceName;
+                SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CREATE_SERVICE);
+                if (manager)
+                {
+                    SC_HANDLE service = CreateServiceW(manager, instanceName.c_str(), instanceName.c_str(),
+                        DELETE, SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
+                        image.c_str(), nullptr, nullptr, nullptr, nullptr, nullptr);
+                    if (service)
+                    {
+                        std::wstring key = ConfigKey();
+                        HKEY config = nullptr;
+                        result = RegCreateKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, nullptr,
+                            REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, nullptr, &config, nullptr);
+                        if (result == ERROR_SUCCESS)
+                        {
+                            const wchar_t* names[] = {L"Path", L"Directory", L"Mode", L"Arguments"};
+                            const wchar_t* values[] = {argv[4], argv[5], argv[3], argc == 7 ? argv[6] : L""};
+                            for (int i = 0; i < 4 && result == ERROR_SUCCESS; ++i)
+                                result = RegSetValueExW(config, names[i], 0, REG_SZ,
+                                    reinterpret_cast<const BYTE*>(values[i]),
+                                    static_cast<DWORD>((wcslen(values[i]) + 1) * sizeof(wchar_t)));
+                            RegCloseKey(config);
+                        }
+                        if (result != ERROR_SUCCESS) DeleteService(service);
+                        CloseServiceHandle(service);
+                    }
+                    else result = GetLastError();
+                    CloseServiceHandle(manager);
+                }
+                else result = GetLastError();
             }
-			//RunHost((LPWSTR)m_szExeToRun.c_str(),(LPWSTR)L"");
-		}
-		else
-		{
-			WriteToLog(L"App to run '%s' doesn't exist",m_szExeToRun.c_str());
-			LocalFree(argv);
-			return ERROR_FILE_NOT_FOUND;
-		}
-		InstallService();
-
-	}
-	else if (IsLauncherCommand(command))
-	{
-		WriteToLog(L"ServiceIsLauncher\n");
-		AppMainFunction();
-	}
-	else // called with no args
-	{
-		WriteToLog(L"No args\n");
-
-		SERVICE_TABLE_ENTRY serviceTableEntry[] =
-		{
-			{
-				(LPWSTR)SERVICE_NAME,ServiceMain
-			},
-			{
-				NULL, NULL
-			}
-		};
-		StartServiceCtrlDispatcher(serviceTableEntry);
-	}
-
-	return 0;
+            else result = ERROR_INSUFFICIENT_BUFFER;
+        }
+        else result = ERROR_FILE_NOT_FOUND;
+    }
+    else if (argc == 3 && wcscmp(argv[1], L"run") == 0 && ValidInstanceName(argv[2]))
+    {
+        instanceName = argv[2];
+        SERVICE_TABLE_ENTRYW table[] = {{&instanceName[0], ServiceMain}, {nullptr, nullptr}};
+        result = StartServiceCtrlDispatcherW(table) ? ERROR_SUCCESS : GetLastError();
+    }
+    LocalFree(argv);
+    return result;
 }
 #endif
 
@@ -762,7 +769,7 @@ static DWORD ActiveSession()
     return selected;
 }
 
-static bool LaunchInteractive(OwnedProcess& owner, DWORD session, const std::wstring& executable)
+static bool LaunchInteractive(OwnedProcess& owner, DWORD session, const std::wstring& executable, const std::wstring& arguments, const std::wstring& directory)
 {
     HANDLE token = nullptr;
     if (!WTSQueryUserToken(session, &token)) return false;
@@ -773,9 +780,7 @@ static bool LaunchInteractive(OwnedProcess& owner, DWORD session, const std::wst
     if (GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &bytes)
         && !elevation.TokenIsElevated && CreateEnvironmentBlock(&environment, token, FALSE))
     {
-        std::wstring command = BuildHostCommandLine(executable.c_str(), L"");
-        const auto separator = executable.find_last_of(L"\\/");
-        const std::wstring directory = executable.substr(0, separator == std::wstring::npos ? 0 : separator + 1);
+        std::wstring command = BuildHostCommandLine(executable.c_str(), arguments.c_str());
         launched = owner.Launch(executable.c_str(), &command[0],
             directory.empty() ? nullptr : directory.c_str(), token, environment);
         DestroyEnvironmentBlock(environment);
@@ -788,15 +793,19 @@ void WINAPI ServiceMain(DWORD dwArgCount, LPTSTR lpszArgValues[])
 {
     ZeroMemory(&serviceStatus, sizeof(SERVICE_STATUS));
     serviceStatus.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
-    hServiceStatus = RegisterServiceCtrlHandlerEx(SERVICE_NAME, CtrlHandlerEx, NULL);
+    hServiceStatus = RegisterServiceCtrlHandlerEx(instanceName.c_str(), CtrlHandlerEx, NULL);
     if (!hServiceStatus) return;
     ReportServiceStatus(SERVICE_START_PENDING, NO_ERROR, 1000);
     ghSvcStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     sessionChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    std::wstring executable;
+    std::wstring executable, arguments, directory, mode;
+    std::wstring key = ConfigKey();
     if (!ghSvcStopEvent || !sessionChanged ||
-        !readStringFromRegistry(HKEY_LOCAL_MACHINE, (PWCHAR)SERVICE_REG_KEY, (PWCHAR)SERVICE_KEY_NAME, executable)
-        || executable.empty())
+        !readStringFromRegistry(HKEY_LOCAL_MACHINE, &key[0], (PWCHAR)L"Path", executable)
+        || !readStringFromRegistry(HKEY_LOCAL_MACHINE, &key[0], (PWCHAR)L"Arguments", arguments)
+        || !readStringFromRegistry(HKEY_LOCAL_MACHINE, &key[0], (PWCHAR)L"Directory", directory)
+        || !readStringFromRegistry(HKEY_LOCAL_MACHINE, &key[0], (PWCHAR)L"Mode", mode)
+        || executable.empty() || directory.empty() || (mode != L"interactive" && mode != L"background"))
     {
         if (ghSvcStopEvent) CloseHandle(ghSvcStopEvent);
         if (sessionChanged) CloseHandle(sessionChanged);
@@ -808,11 +817,18 @@ void WINAPI ServiceMain(DWORD dwArgCount, LPTSTR lpszArgValues[])
     DWORD currentSession = DWORD(-1);
     while (WaitForSingleObject(ghSvcStopEvent, 0) == WAIT_TIMEOUT)
     {
-        const DWORD session = ActiveSession();
+        const DWORD session = mode == L"background" ? 0 : ActiveSession();
         if (session != currentSession) owner.Reset();
         currentSession = session;
         if (session != DWORD(-1) && !owner.Process())
-            LaunchInteractive(owner, session, executable);
+        {
+            if (mode == L"background")
+            {
+                std::wstring command = BuildHostCommandLine(executable.c_str(), arguments.c_str());
+                owner.Launch(executable.c_str(), &command[0], directory.c_str(), nullptr, nullptr);
+            }
+            else LaunchInteractive(owner, session, executable, arguments, directory);
+        }
         HANDLE events[] = {ghSvcStopEvent, sessionChanged, owner.Process()};
         const DWORD result = WaitForMultipleObjects(owner.Process() ? 3 : 2, events, FALSE,
             session != DWORD(-1) && !owner.Process() ? 10000 : INFINITE);
