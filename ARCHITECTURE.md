@@ -13,3 +13,6 @@ One native service process directly supervises one configured application per na
 Remove the intermediate launcher, window timer, global executable-name scan and linked-admin-token selection only after replacement tests exist. Retain upstream licence and history. No live service migration before disposable runtime validation.
 
 This is a design decision, not a claim that the target implementation is complete.
+
+## Verified checkpoint
+Commit d72da30e4c2a640b5ac7405e9c7db590dc9f174b, Windows CI run 51756736757: both builds zero warnings/errors, 34/34 tests passed. Preparatory fixes cover CRT calls, exact command recognition, dynamic path quoting, missing application rejection and raw argument boundaries. Installation and actual interactive supervision remain untested. The next implementation milestone is owned process/job lifecycle, not further cosmetic cleanup.
