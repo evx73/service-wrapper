@@ -16,3 +16,8 @@ This is a design decision, not a claim that the target implementation is complet
 
 ## Verified checkpoint
 Commit d72da30e4c2a640b5ac7405e9c7db590dc9f174b, Windows CI run 51756736757: both builds zero warnings/errors, 34/34 tests passed. Preparatory fixes cover CRT calls, exact command recognition, dynamic path quoting, missing application rejection and raw argument boundaries. Installation and actual interactive supervision remain untested. The next implementation milestone is owned process/job lifecycle, not further cosmetic cleanup.
+
+
+## Native process ownership checkpoint
+
+Build 51762466822 (commit 04ac5c94fff10c7384ff7bd40dea24dc0a6aa679): 39/39 tests passed; both x64 Release builds reported zero warnings and errors. OwnedProcess now supports suspended creation, dedicated kill-on-close jobs, resumption, handle monitoring and background launch. Tests verify same-session termination, exit codes and missing executable handling. The interactive CreateProcessAsUserW branch is compiled but not runtime-tested. The existing service still uses its legacy watchdog; no live service was installed or migrated.
