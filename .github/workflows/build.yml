@@ -34,6 +34,10 @@ jobs:
           Copy-Item $wrapper (Join-Path $dir 'wrapper.exe')
           $wrapper = Join-Path $dir 'wrapper.exe'
           try {
+            foreach ($target in @($dir, $wrapper)) {
+              icacls.exe $target /setowner '*S-1-5-32-544'
+              if ($LASTEXITCODE -ne 0) { throw 'Cannot set test installation owner' }
+            }
             $installArgs = 'install {0} background "{1}" "{2}" "-t 127.0.0.1"' -f $name, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
             $installer = Start-Process -FilePath $wrapper -ArgumentList $installArgs -Wait -PassThru
             if ($installer.ExitCode -ne 0) { throw "Install failed: $($installer.ExitCode)" }
@@ -102,6 +106,10 @@ jobs:
           New-Item -ItemType Directory -Path $dir | Out-Null
           Copy-Item 'bin/x64/Release/SG_PersistantService.exe' (Join-Path $dir 'wrapper.exe')
           try {
+            foreach ($target in @($dir, (Join-Path $dir 'wrapper.exe'))) {
+              icacls.exe $target /setowner '*S-1-5-32-544'
+              if ($LASTEXITCODE -ne 0) { throw 'Cannot set test installation owner' }
+            }
             $argsLine = 'install {0} interactive "{1}" "{2}" "-t 127.0.0.1"' -f $name, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
             $installer = Start-Process -FilePath (Join-Path $dir 'wrapper.exe') -ArgumentList $argsLine -Wait -PassThru
             if ($installer.ExitCode -ne 0) { throw "Install failed: $($installer.ExitCode)" }
