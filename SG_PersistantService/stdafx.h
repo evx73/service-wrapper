@@ -12,62 +12,15 @@ version 2.0	Nov 2022
 
 #pragma once
 
-#include <stdlib.h>
-#include <malloc.h>
-#include <memory.h>
+#include <Windows.h>
 #include <tchar.h>
-#include <atlbase.h>
-#include <atltime.h>
-#include <codecvt>
-#include <atlstr.h>
-#include <WinInet.h>
 #include <wtsapi32.h>
 #include <Shlwapi.h>
-#include <string>
-#include <tlhelp32.h>
 #include <Userenv.h>
 #include <shellapi.h>
-#include <bcrypt.h>
-
-// Common Standard Headers
+#include <string>
 #include <cstdio>
-#include <map>
-#include <set>
-#include <new>
-#include <queue>
-#include <sstream>
-
-
-// Common Windows Headers
-#include <Windows.h>
-#include <objidl.h>
-#include <gdiplus.h>
-#include <shlobj.h>
-#include <dshow.h>
-#include <wincred.h>
-#include <WinCrypt.h>
-#include <LMCons.h>
-#include <Psapi.h>
-
-#include <string>
-#include <Setupapi.h>
-#include <WinUser.h>
-#include <xlocbuf>
-
-#include <windows.h>
-#include <winternl.h>
-
-#include <string>
-#include <format>
-#include <io.h>     // _open_osfhandle
-
-#include <iostream>
-#include <string>
-#include <stdio.h>      
-#include <time.h>  
-#include <wchar.h>
-#include <stdarg.h>
-#include <windows.h>
-#include <winevt.h>
-
-#define _CRT_SECURE_NO_WARNINGS
+#include <cstdlib>
+#include <ctime>
+#include <cwchar>
+#include <cstdarg>
