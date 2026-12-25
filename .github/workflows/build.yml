@@ -35,8 +35,12 @@ jobs:
           $wrapper = Join-Path $dir 'wrapper.exe'
           try {
             foreach ($target in @($dir, $wrapper)) {
+              icacls.exe $target /inheritance:r /grant:r '*S-1-5-32-544:(F)' '*S-1-5-18:(F)' '*S-1-5-19:(RX)'
+              if ($LASTEXITCODE -ne 0) { throw 'Cannot protect test installation DACL' }
               icacls.exe $target /setowner '*S-1-5-32-544'
               if ($LASTEXITCODE -ne 0) { throw 'Cannot set test installation owner' }
+              icacls.exe $target
+              Write-Host (Get-Acl $target).Sddl
             }
             $installArgs = 'install {0} background "{1}" "{2}" "-t 127.0.0.1"' -f $name, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
             $installer = Start-Process -FilePath $wrapper -ArgumentList $installArgs -Wait -PassThru
@@ -107,8 +111,12 @@ jobs:
           Copy-Item 'bin/x64/Release/SG_PersistantService.exe' (Join-Path $dir 'wrapper.exe')
           try {
             foreach ($target in @($dir, (Join-Path $dir 'wrapper.exe'))) {
+              icacls.exe $target /inheritance:r /grant:r '*S-1-5-32-544:(F)' '*S-1-5-18:(F)' '*S-1-5-19:(RX)'
+              if ($LASTEXITCODE -ne 0) { throw 'Cannot protect test installation DACL' }
               icacls.exe $target /setowner '*S-1-5-32-544'
               if ($LASTEXITCODE -ne 0) { throw 'Cannot set test installation owner' }
+              icacls.exe $target
+              Write-Host (Get-Acl $target).Sddl
             }
             $argsLine = 'install {0} interactive "{1}" "{2}" "-t 127.0.0.1"' -f $name, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
             $installer = Start-Process -FilePath (Join-Path $dir 'wrapper.exe') -ArgumentList $argsLine -Wait -PassThru
