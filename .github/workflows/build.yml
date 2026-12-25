@@ -58,6 +58,12 @@ jobs:
             $secondArgs = 'install {0} background "{1}" "{2}" "-t 127.0.0.1"' -f $other, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
             $secondInstaller = Start-Process -FilePath $wrapper -ArgumentList $secondArgs -Wait -PassThru
             if ($secondInstaller.ExitCode -ne 0) { throw "Second install failed: $($secondInstaller.ExitCode)" }
+            foreach ($instance in @($name, $other)) {
+              $acl = Get-Acl "HKLM:\SYSTEM\CurrentControlSet\Services\$instance\Parameters"
+              if ($acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne 'S-1-5-32-544') { throw 'Configuration owner is not Administrators' }
+              if (!$acl.AreAccessRulesProtected) { throw 'Configuration DACL is not protected' }
+              Write-Host "Configuration ACL verified: $($acl.Sddl)"
+            }
             Start-Service $other
             (Get-Service $other).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
             $otherParent = (Get-CimInstance Win32_Service -Filter "Name='$other'").ProcessId
