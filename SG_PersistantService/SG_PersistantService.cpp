@@ -457,6 +457,8 @@ int APIENTRY _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR lpsz
 		else
 		{
 			WriteToLog(L"App to run '%s' doesn't exist",m_szExeToRun.c_str());
+			LocalFree(argv);
+			return ERROR_FILE_NOT_FOUND;
 		}
 		InstallService();
 
