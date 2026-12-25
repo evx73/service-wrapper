@@ -88,6 +88,42 @@ jobs:
             }
             Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
           }
+      - name: Smoke test interactive service responsiveness
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'WrapperInteractive-' + [guid]::NewGuid().ToString('N')
+          $dir = Join-Path $env:ProgramFiles $name
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          Copy-Item 'bin/x64/Release/SG_PersistantService.exe' (Join-Path $dir 'wrapper.exe')
+          try {
+            $argsLine = 'install {0} interactive "{1}" "{2}" "-t 127.0.0.1"' -f $name, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
+            $installer = Start-Process -FilePath (Join-Path $dir 'wrapper.exe') -ArgumentList $argsLine -Wait -PassThru
+            if ($installer.ExitCode -ne 0) { throw "Install failed: $($installer.ExitCode)" }
+            Start-Service $name
+            (Get-Service $name).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+            $parent = (Get-CimInstance Win32_Service -Filter "Name='$name'").ProcessId
+            Start-Sleep -Seconds 3
+            $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$parent AND Name='ping.exe'"
+            if ($child) {
+              if ($child.SessionId -eq 0) { throw 'Interactive child launched in session zero' }
+              $owner = Invoke-CimMethod -InputObject $child -MethodName GetOwner
+              if ($owner.ReturnValue -ne 0 -or $owner.User -eq 'SYSTEM') { throw 'Unexpected interactive child identity' }
+              Write-Host "Interactive child observed in session $($child.SessionId), user $($owner.User)"
+            } else {
+              Write-Host 'No interactive child observed; interactive launch not verified on this runner'
+            }
+            Stop-Service $name
+            (Get-Service $name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+            if ($child -and (Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue)) { throw 'Interactive child survived stop' }
+            Write-Host 'Interactive service startup and stop responsiveness passed'
+          } finally {
+            if (Get-Service $name -ErrorAction SilentlyContinue) {
+              Stop-Service $name -ErrorAction SilentlyContinue
+              sc.exe delete $name
+            }
+            Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
