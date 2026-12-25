@@ -430,7 +430,9 @@ int APIENTRY _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
                 {
                     SC_HANDLE service = CreateServiceW(manager, instanceName.c_str(), instanceName.c_str(),
                         DELETE, SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
-                        image.c_str(), nullptr, nullptr, nullptr, nullptr, nullptr);
+                        image.c_str(), nullptr, nullptr, nullptr,
+                        wcscmp(argv[3], L"background") == 0 ? L"NT AUTHORITY\\LocalService" : nullptr,
+                        nullptr);
                     if (service)
                     {
                         std::wstring key = ConfigKey();
