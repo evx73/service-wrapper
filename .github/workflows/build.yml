@@ -27,6 +27,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $name = 'WrapperSmoke-' + [guid]::NewGuid().ToString('N')
+          $other = $name + '-second'
           $wrapper = (Resolve-Path 'bin/x64/Release/SG_PersistantService.exe').Path
           $dir = Join-Path $env:ProgramFiles $name
           New-Item -ItemType Directory -Path $dir | Out-Null
@@ -36,6 +37,18 @@ jobs:
             $installArgs = 'install {0} background "{1}" "{2}" "-t 127.0.0.1"' -f $name, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
             $installer = Start-Process -FilePath $wrapper -ArgumentList $installArgs -Wait -PassThru
             if ($installer.ExitCode -ne 0) { throw "Install failed: $($installer.ExitCode)" }
+            $secondArgs = 'install {0} background "{1}" "{2}" "-t 127.0.0.1"' -f $other, (Join-Path $env:SystemRoot 'System32/ping.exe'), (Join-Path $env:SystemRoot 'System32')
+            $secondInstaller = Start-Process -FilePath $wrapper -ArgumentList $secondArgs -Wait -PassThru
+            if ($secondInstaller.ExitCode -ne 0) { throw "Second install failed: $($secondInstaller.ExitCode)" }
+            Start-Service $other
+            (Get-Service $other).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+            $otherParent = (Get-CimInstance Win32_Service -Filter "Name='$other'").ProcessId
+            $otherChild = $null
+            for ($i=0; $i -lt 30 -and !$otherChild; $i++) {
+              Start-Sleep -Seconds 1
+              $otherChild = Get-CimInstance Win32_Process -Filter "ParentProcessId=$otherParent AND Name='ping.exe'"
+            }
+            if (!$otherChild) { throw 'Second child not launched' }
             Start-Service $name
             (Get-Service $name).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
             $service = Get-CimInstance Win32_Service -Filter "Name='$name'"
@@ -60,8 +73,15 @@ jobs:
             Stop-Service $name
             (Get-Service $name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
             if (Get-Process -Id $replacement.ProcessId -ErrorAction SilentlyContinue) { throw 'Child survived service stop' }
+            if ((Get-Service $other).Status -ne 'Running') { throw 'Second service stopped unexpectedly' }
+            if (!(Get-Process -Id $otherChild.ProcessId -ErrorAction SilentlyContinue)) { throw 'Second child was terminated by first service stop' }
+            Write-Host 'Independent simultaneous service instances passed'
             Write-Host 'Service installation, startup, child restart and stop cleanup passed'
           } finally {
+            if (Get-Service $other -ErrorAction SilentlyContinue) {
+              Stop-Service $other -ErrorAction SilentlyContinue
+              sc.exe delete $other
+            }
             if (Get-Service $name -ErrorAction SilentlyContinue) {
               Stop-Service $name -ErrorAction SilentlyContinue
               sc.exe delete $name
