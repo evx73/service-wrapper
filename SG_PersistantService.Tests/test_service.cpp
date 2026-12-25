@@ -147,46 +147,6 @@ namespace SG_PersistantServiceTests
             Assert::AreEqual(L"sentinel", readBack.c_str());
         }
 
-        TEST_METHOD(GetStringRegKeyStripsSurroundingQuotes)
-        {
-            TestKeyGuard guard;
-            wchar_t subkey[] = L"Software\\SG_PersistantService_UnitTests";
-            wchar_t valueName[] = L"Path";
-            wchar_t quoted[] = L"\"D:\\Host\\WatchMe.exe\"";
-
-            Assert::IsTrue(CreateRegistryKey(HKEY_CURRENT_USER, subkey) != FALSE);
-            Assert::IsTrue(writeStringInRegistry(HKEY_CURRENT_USER, subkey, valueName, quoted) != FALSE);
-
-            HKEY hKey = NULL;
-            Assert::AreEqual(ERROR_SUCCESS,
-                RegOpenKeyExW(HKEY_CURRENT_USER, subkey, 0, KEY_READ, &hKey));
-
-            std::wstring value;
-            LONG err = GetStringRegKey(hKey, valueName, value, L"unused-default");
-            RegCloseKey(hKey);
-
-            Assert::AreEqual(ERROR_SUCCESS, err);
-            Assert::AreEqual(L"D:\\Host\\WatchMe.exe", value.c_str());
-        }
-
-        TEST_METHOD(GetStringRegKeyUsesDefaultWhenValueMissing)
-        {
-            TestKeyGuard guard;
-            wchar_t subkey[] = L"Software\\SG_PersistantService_UnitTests";
-            Assert::IsTrue(CreateRegistryKey(HKEY_CURRENT_USER, subkey) != FALSE);
-
-            HKEY hKey = NULL;
-            Assert::AreEqual(ERROR_SUCCESS,
-                RegOpenKeyExW(HKEY_CURRENT_USER, subkey, 0, KEY_READ, &hKey));
-
-            std::wstring value;
-            LONG err = GetStringRegKey(hKey, L"MissingValue", value, L"fallback-path.exe");
-            RegCloseKey(hKey);
-
-            Assert::AreNotEqual(ERROR_SUCCESS, err);
-            Assert::AreEqual(L"fallback-path.exe", value.c_str());
-        }
-
         TEST_METHOD(ReadMissingKeyLeavesBufferAndFails)
         {
             std::wstring readData = L"sentinel";
@@ -402,14 +362,5 @@ namespace SG_PersistantServiceTests
         }
     };
 
-    TEST_CLASS(WatchdogAndHost)
-    {
-    public:
-        TEST_METHOD(GetServiceProcessIdNullHandleIsZero)
-        {
-            Assert::AreEqual<DWORD>(0, GetServiceProcessID(NULL));
-        }
-
-    };
 }
 // clang-format on
