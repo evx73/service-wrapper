@@ -22,6 +22,51 @@ jobs:
           $runner = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe'
           & $runner 'bin/x64/Release/SG_PersistantService.Tests.dll' /Platform:x64 /Logger:trx
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test disposable background service
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'WrapperSmoke-' + [guid]::NewGuid().ToString('N')
+          $wrapper = (Resolve-Path 'bin/x64/Release/SG_PersistantService.exe').Path
+          $dir = Join-Path $env:ProgramFiles $name
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          Copy-Item $wrapper (Join-Path $dir 'wrapper.exe')
+          $wrapper = Join-Path $dir 'wrapper.exe'
+          try {
+            & $wrapper install $name background "$env:SystemRoot\System32\ping.exe" "$env:SystemRoot\System32" '-t 127.0.0.1'
+            if ($LASTEXITCODE -ne 0) { throw "Install failed: $LASTEXITCODE" }
+            Start-Service $name
+            (Get-Service $name).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+            $service = Get-CimInstance Win32_Service -Filter "Name='$name'"
+            $parent = $service.ProcessId
+            function Find-Child {
+              Get-CimInstance Win32_Process -Filter "ParentProcessId=$parent AND Name='ping.exe'"
+            }
+            $child = $null
+            for ($i=0; $i -lt 30 -and !$child; $i++) {
+              Start-Sleep -Seconds 1
+              $child = Find-Child
+            }
+            if (!$child) { throw 'Child not launched' }
+            $old = $child.ProcessId
+            Stop-Process -Id $old -Force
+            $replacement = $null
+            for ($i=0; $i -lt 30 -and !$replacement; $i++) {
+              Start-Sleep -Seconds 1
+              $replacement = Find-Child | Where-Object ProcessId -ne $old
+            }
+            if (!$replacement) { throw 'Child not restarted' }
+            Stop-Service $name
+            (Get-Service $name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+            if (Get-Process -Id $replacement.ProcessId -ErrorAction SilentlyContinue) { throw 'Child survived service stop' }
+            Write-Host 'Service installation, startup, child restart and stop cleanup passed'
+          } finally {
+            if (Get-Service $name -ErrorAction SilentlyContinue) {
+              Stop-Service $name -ErrorAction SilentlyContinue
+              sc.exe delete $name
+            }
+            Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
