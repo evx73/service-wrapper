@@ -11,6 +11,7 @@ version 2.0	Nov 2022
 */
 #include "stdafx.h"
 #include "SG_PersistantService.h"
+#include "OwnedProcess.h"
 #pragma comment(lib, "wevtapi.lib")
 
 
@@ -27,6 +28,7 @@ SERVICE_STATUS					serviceStatus;
 SERVICE_STATUS_HANDLE			hServiceStatus;
 HWND hWnd = NULL;
 HANDLE hPrevAppProcess =		NULL;
+static HANDLE sessionChanged = nullptr;
 HANDLE ghSvcStopEvent =			NULL;
 
 std::wstring m_szExeToFind{L""};//The executable file name without the path (to be found in the process list)
@@ -773,46 +775,88 @@ std::wstring GetLoggedInUser()
 
 /*!
 */
+// Select only an unambiguous active interactive session.
+static DWORD ActiveSession()
+{
+    WTS_SESSION_INFOW* sessions = nullptr;
+    DWORD count = 0, selected = DWORD(-1);
+    if (!WTSEnumerateSessionsW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &sessions, &count))
+        return selected;
+    for (DWORD i = 0; i < count; ++i)
+    {
+        if (sessions[i].SessionId == 0 || sessions[i].State != WTSActive) continue;
+        if (selected != DWORD(-1)) { selected = DWORD(-1); break; }
+        selected = sessions[i].SessionId;
+    }
+    WTSFreeMemory(sessions);
+    return selected;
+}
+
+static bool LaunchInteractive(OwnedProcess& owner, DWORD session, const std::wstring& executable)
+{
+    HANDLE token = nullptr;
+    if (!WTSQueryUserToken(session, &token)) return false;
+    TOKEN_ELEVATION elevation = {};
+    DWORD bytes = 0;
+    bool launched = false;
+    void* environment = nullptr;
+    if (GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &bytes)
+        && !elevation.TokenIsElevated && CreateEnvironmentBlock(&environment, token, FALSE))
+    {
+        std::wstring command = BuildHostCommandLine(executable.c_str(), L"");
+        const auto separator = executable.find_last_of(L"\\/");
+        const std::wstring directory = executable.substr(0, separator == std::wstring::npos ? 0 : separator + 1);
+        launched = owner.Launch(executable.c_str(), &command[0],
+            directory.empty() ? nullptr : directory.c_str(), token, environment);
+        DestroyEnvironmentBlock(environment);
+    }
+    CloseHandle(token);
+    return launched;
+}
+
 void WINAPI ServiceMain(DWORD dwArgCount, LPTSTR lpszArgValues[])
 {
-
-
-	ZeroMemory(&serviceStatus, sizeof(SERVICE_STATUS));
-	serviceStatus.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
-	hServiceStatus = RegisterServiceCtrlHandlerEx(SERVICE_NAME, CtrlHandlerEx, NULL);
-
-	ReportServiceStatus(SERVICE_START_PENDING, NO_ERROR, 1000);
-
-	// Service stopped event for sync between client and service
-	ghSvcStopEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
-	if (ghSvcStopEvent == NULL)
-	{
-		ReportServiceStatus(SERVICE_STOPPED, NO_ERROR, 0);
-		return;
-	}
-
-	TCHAR szCurModule[MAX_PATH] = { 0 };
-	GetModuleFileName(NULL, szCurModule, MAX_PATH);
-
-	WriteToLog(L"Launch client\n"); // launch client ...
-	if(GetLoggedInUser()==L"")
-	{
-		UserLoginListener WaitTillAUserLogins;
-		WaitTillAUserLogins.WaitForUserToLogIn();
-	}
-	ImpersonateActiveUserAndRun();
-	
-
-	ReportServiceStatus(SERVICE_RUNNING, NO_ERROR, 0);
-
-	while (1)
-	{
-		// Check whether to stop the service.
-		WaitForSingleObject(ghSvcStopEvent, INFINITE);
-		CloseHandle(ghSvcStopEvent);
-		ReportServiceStatus(SERVICE_STOPPED, NO_ERROR, 0);
-		return;
-	}
+    ZeroMemory(&serviceStatus, sizeof(SERVICE_STATUS));
+    serviceStatus.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
+    hServiceStatus = RegisterServiceCtrlHandlerEx(SERVICE_NAME, CtrlHandlerEx, NULL);
+    if (!hServiceStatus) return;
+    ReportServiceStatus(SERVICE_START_PENDING, NO_ERROR, 1000);
+    ghSvcStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    sessionChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    std::wstring executable;
+    if (!ghSvcStopEvent || !sessionChanged ||
+        !readStringFromRegistry(HKEY_LOCAL_MACHINE, (PWCHAR)SERVICE_REG_KEY, (PWCHAR)SERVICE_KEY_NAME, executable)
+        || executable.empty())
+    {
+        if (ghSvcStopEvent) CloseHandle(ghSvcStopEvent);
+        if (sessionChanged) CloseHandle(sessionChanged);
+        ReportServiceStatus(SERVICE_STOPPED, ERROR_INVALID_DATA, 0);
+        return;
+    }
+    ReportServiceStatus(SERVICE_RUNNING, NO_ERROR, 0);
+    OwnedProcess owner;
+    DWORD currentSession = DWORD(-1);
+    while (WaitForSingleObject(ghSvcStopEvent, 0) == WAIT_TIMEOUT)
+    {
+        const DWORD session = ActiveSession();
+        if (session != currentSession) owner.Reset();
+        currentSession = session;
+        if (session != DWORD(-1) && !owner.Process())
+            LaunchInteractive(owner, session, executable);
+        HANDLE events[] = {ghSvcStopEvent, sessionChanged, owner.Process()};
+        const DWORD result = WaitForMultipleObjects(owner.Process() ? 3 : 2, events, FALSE,
+            session != DWORD(-1) && !owner.Process() ? 10000 : INFINITE);
+        if (result == WAIT_OBJECT_0 || result == WAIT_FAILED) break;
+        if (result == WAIT_OBJECT_0 + 2)
+        {
+            owner.Reset();
+            if (WaitForMultipleObjects(2, events, FALSE, 10000) == WAIT_OBJECT_0) break;
+        }
+    }
+    owner.Reset();
+    ReportServiceStatus(SERVICE_STOPPED, NO_ERROR, 0);
+    CloseHandle(sessionChanged);
+    CloseHandle(ghSvcStopEvent);
 }
 
 void WINAPI Run(DWORD dwTargetSessionId, int desktop)
@@ -1023,73 +1067,11 @@ DWORD WINAPI CtrlHandlerEx(DWORD dwControl, DWORD dwEventType, LPVOID pEventData
 		}
 		break;
 		case SERVICE_CONTROL_SESSIONCHANGE:
-		{
-			WriteToLog(L"SERVICE_CONTROL_SESSIONCHANGE");
-			switch (dwEventType)
-			{
-				case WTS_CONSOLE_CONNECT:
-				{
-					WriteToLog(L"WTS_CONSOLE_CONNECT");
-				}
-				break;
-				case WTS_CONSOLE_DISCONNECT:
-				{
-					WriteToLog(L"WTS_CONSOLE_DISCONNECT");
-				}
-				break;
-				case WTS_REMOTE_CONNECT:
-				{
-					WriteToLog(L"WTS_REMOTE_CONNECT");
-				}
-				break;
-				case WTS_REMOTE_DISCONNECT:
-				{
-					WriteToLog(L"WTS_REMOTE_DISCONNECT");
-				}
-				break;
-				case WTS_SESSION_LOGON:
-				{
-					// User logon, startup the client app
-					WriteToLog(L"WTS_SESSION_LOGON");
-					ImpersonateActiveUserAndRun();
-				}
-				break;
-				case WTS_SESSION_LOGOFF:
-				{
-					WriteToLog(L"WTS_SESSION_LOGOFF");
-					// User logoff, the client app has been closed, reset hPrevAppProcess
-					hPrevAppProcess = NULL;
-				}
-				break;
-				case WTS_SESSION_LOCK:
-				{
-					WriteToLog(L"WTS_SESSION_LOCK");
-				}
-				break;
-				case WTS_SESSION_UNLOCK:
-				{
-					WriteToLog(L"WTS_SESSION_UNLOCK");
-				}
-				break;
-				case WTS_SESSION_REMOTE_CONTROL:
-				{
-					WriteToLog(L"WTS_SESSION_REMOTE_CONTROL");
-				}
-				break;
-				case WTS_SESSION_CREATE:
-				{
-					WriteToLog(L"WTS_SESSION_CREATE");
-				}
-				break;
-				case WTS_SESSION_TERMINATE:
-				{
-					WriteToLog(L"WTS_SESSION_TERMINATE");
-				}
-				break;
-			}
-		}
-		break;
-		case SERVICE_CONTROL_PRESHUTDOWN:
+        {
+            if (sessionChanged) SetEvent(sessionChanged);
+        }
+        break;
+        case SERVICE_CONTROL_PRESHUTDOWN:
 		{
 			WriteToLog(L"SERVICE_CONTROL_PRESHUTDOWN");
 		}
