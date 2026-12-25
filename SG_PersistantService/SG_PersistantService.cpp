@@ -12,6 +12,8 @@ version 2.0	Nov 2022
 #include "stdafx.h"
 #include "SG_PersistantService.h"
 #include "OwnedProcess.h"
+#include <sddl.h>
+#pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "wevtapi.lib")
 
 
@@ -437,8 +439,24 @@ int APIENTRY _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
                     {
                         std::wstring key = ConfigKey();
                         HKEY config = nullptr;
-                        result = RegCreateKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, nullptr,
-                            REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, nullptr, &config, nullptr);
+                        PSECURITY_DESCRIPTOR descriptor = nullptr;
+                        if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                            L"D:P(A;;KA;;;SY)(A;;KA;;;BA)(A;;KR;;;LS)", SDDL_REVISION_1,
+                            &descriptor, nullptr))
+                        {
+                            SECURITY_ATTRIBUTES attributes = {sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+                            DWORD disposition = 0;
+                            result = RegCreateKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, nullptr,
+                                REG_OPTION_NON_VOLATILE, KEY_SET_VALUE | WRITE_DAC, &attributes, &config, &disposition);
+                            if (result == ERROR_SUCCESS)
+                            {
+                                result = RegSetKeySecurity(config, DACL_SECURITY_INFORMATION |
+                                    PROTECTED_DACL_SECURITY_INFORMATION, descriptor);
+                                if (result != ERROR_SUCCESS) { RegCloseKey(config); config = nullptr; }
+                            }
+                            LocalFree(descriptor);
+                        }
+                        else result = GetLastError();
                         if (result == ERROR_SUCCESS)
                         {
                             const wchar_t* names[] = {L"Path", L"Directory", L"Mode", L"Arguments"};
