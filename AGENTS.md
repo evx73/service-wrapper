@@ -16,4 +16,4 @@ A single native Windows service wrapper executable for interactive and backgroun
 ## Baseline
 Upstream source commit: 60c9de389e56cc3f012a40bf7b1278965f66b1e5.
 Build commit: 254c72c94aa1df2c6ef000f29ac4434cc6199061.
-GitHub Actions run 51754805497: Release x64 service build succeeded, 0 errors, 2 C4996 warnings (freopen and gmtime). Artifact 17836333469. Unit tests and runtime behaviour not yet verified.
+GitHub Actions run 51754805497: Release x64 service build succeeded, 0 errors, 2 C4996 warnings (freopen and gmtime). Artifact 17836333469. GitHub Actions run 51756225571 (commit 9a41aae7dfa54bb7284a9a4cd269a03963d50473): service and native tests compiled, 31/31 tests passed, zero compiler errors. Both builds report the two upstream C4996 warnings. Actual interactive service runtime behaviour remains unverified.
