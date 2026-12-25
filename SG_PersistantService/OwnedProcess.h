@@ -91,7 +91,13 @@ public:
     void Reset()
     {
         if (job_) CloseHandle(job_);
-        if (process_) CloseHandle(process_);
+        if (process_)
+        {
+            // Job closure initiates termination asynchronously. Do not report
+            // lifecycle completion until the owned child has actually exited.
+            WaitForSingleObject(process_, INFINITE);
+            CloseHandle(process_);
+        }
         job_ = nullptr;
         process_ = nullptr;
     }
