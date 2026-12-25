@@ -2,7 +2,7 @@
 #include <windows.h>
 
 // Owns a child and its dedicated job. Adopt only a newly created suspended child.
-// The caller retains the primary thread handle and resumes it after successful adoption.
+// Resume consumes the primary thread handle after successful adoption.
 class OwnedProcess
 {
     HANDLE job_ = nullptr;
@@ -35,6 +35,28 @@ public:
         }
         job_ = job;
         process_ = child;
+        return true;
+    }
+
+    // Start the adopted child only after job assignment. Consumes the thread handle.
+    bool Resume(HANDLE thread)
+    {
+        if (!thread || thread == INVALID_HANDLE_VALUE) return false;
+        if (!process_)
+        {
+            CloseHandle(thread);
+            SetLastError(ERROR_INVALID_HANDLE);
+            return false;
+        }
+        const DWORD result = ResumeThread(thread);
+        const DWORD error = GetLastError();
+        CloseHandle(thread);
+        if (result == static_cast<DWORD>(-1))
+        {
+            Reset();
+            SetLastError(error);
+            return false;
+        }
         return true;
     }
 
