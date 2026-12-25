@@ -124,7 +124,8 @@ void enableConsole()
 	// Opacity = 0.5 = (255/2)
 	SetLayeredWindowAttributes(Handle, 0, 170, LWA_ALPHA);
 
-	freopen("CON", "w", stdout);
+	FILE* consoleStream = nullptr;
+	freopen_s(&consoleStream, "CON", "w", stdout);
 }
 
 /**
@@ -168,11 +169,11 @@ void WriteToLog(LPCTSTR lpText, ...)
 	}
 	// find gmt time, and store in buf_time
 	time_t rawtime;
-	struct tm* ptm;
-	wchar_t buf_time[DATETIME_BUFFER_SIZE];
+	struct tm utcTime = {};
+	wchar_t buf_time[DATETIME_BUFFER_SIZE] = {};
 	time(&rawtime);
-	ptm = gmtime(&rawtime);
-	wcsftime(buf_time, sizeof(buf_time) / sizeof(*buf_time), L"%d.%m.%Y %H:%M", ptm);
+	if (gmtime_s(&utcTime, &rawtime) == 0)
+		wcsftime(buf_time, sizeof(buf_time) / sizeof(*buf_time), L"%d.%m.%Y %H:%M", &utcTime);
 
 	// store passed messsage (lpText) to buffer_in
 	wchar_t buffer_in[BUFFER_SIZE];
