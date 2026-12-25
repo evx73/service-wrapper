@@ -455,8 +455,13 @@ int APIENTRY _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR lpsz
 			WriteToLog(L"[WatchDog] Install module path: %s\n", m_szExeToRun.c_str()); 
 
 			status = CreateRegistryKey(HKEY_LOCAL_MACHINE, (PWCHAR)SERVICE_REG_KEY); //create key
-			if (status != TRUE)
-				WriteToLog(L"Failed to create registry");
+			if (status != TRUE || !writeStringInRegistry(HKEY_LOCAL_MACHINE,
+                (PWCHAR)SERVICE_REG_KEY, (PWCHAR)SERVICE_KEY_NAME, &m_szExeToRun[0]))
+            {
+                WriteToLog(L"Failed to persist application path");
+                LocalFree(argv);
+                return ERROR_WRITE_FAULT;
+            }
 			//RunHost((LPWSTR)m_szExeToRun.c_str(),(LPWSTR)L"");
 		}
 		else
