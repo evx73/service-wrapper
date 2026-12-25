@@ -31,14 +31,9 @@ version 2.0	Nov 2022
 
 SERVICE_STATUS					serviceStatus;
 SERVICE_STATUS_HANDLE			hServiceStatus;
-HWND hWnd = NULL;
-HANDLE hPrevAppProcess =		NULL;
 HANDLE sessionChanged = nullptr;
 HANDLE ghSvcStopEvent =			NULL;
 
-std::wstring m_szExeToFind{L""};//The executable file name without the path (to be found in the process list)
-std::wstring m_szExeToRun{L""};	//The executable full path to be launched by the Service
-bool g_bLoggedIn = false;		// Is there a logged in user?
 
 
 
@@ -252,51 +247,20 @@ BOOL readStringFromRegistry(HKEY hKeyParent, PWCHAR subkey, PWCHAR valueName, st
     return FALSE;
 }
 
-bool IsInstallCommand(LPCWSTR command)
-{
-    if (!command) return false;
-    const size_t length = wcslen(SERVICE_COMMAND_INSTALL);
-    return wcsncmp(command, SERVICE_COMMAND_INSTALL, length) == 0 &&
-        (command[length] == L'\0' || command[length] == L'#');
-}
 
-bool IsLauncherCommand(LPCWSTR command)
-{
-    return command && wcscmp(command, SERVICE_COMMAND_Launcher) == 0;
-}
 
-std::wstring ParseInstallModulePath(LPCWSTR command)
-{
-    const wchar_t* real_path = wcschr(command, L'#');
-    if (real_path)
-    {
-        real_path++;
-        return real_path;
-    }
-    return L"";
-}
 
-std::wstring ExtractFileName(const std::wstring& szPath)
-{
-    return szPath.substr(szPath.find_last_of(L"/\\") + 1);
-}
+
+
+
+
 
 std::wstring BuildQuotedServicePath(LPCWSTR szPath)
 {
     return std::wstring(L"\"") + szPath + L"\"";
 }
 
-std::wstring BuildLauncherCommandLine(LPCWSTR szCurModule)
-{
-    std::wstring commandLine;
-    commandLine.reserve(1024);
-    commandLine += L"\"";
-    commandLine += szCurModule;
-    commandLine += L"\" \"";
-    commandLine += SERVICE_COMMAND_Launcher;
-    commandLine += L"\"";
-    return commandLine;
-}
+
 
 std::wstring BuildHostCommandLine(LPCWSTR hostExePath, LPCWSTR commandLineArguments)
 {
