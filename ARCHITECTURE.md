@@ -21,3 +21,8 @@ Commit d72da30e4c2a640b5ac7405e9c7db590dc9f174b, Windows CI run 51756736757: bot
 ## Native process ownership checkpoint
 
 Build 51762466822 (commit 04ac5c94fff10c7384ff7bd40dea24dc0a6aa679): 39/39 tests passed; both x64 Release builds reported zero warnings and errors. OwnedProcess now supports suspended creation, dedicated kill-on-close jobs, resumption, handle monitoring and background launch. Tests verify same-session termination, exit codes and missing executable handling. The interactive CreateProcessAsUserW branch is compiled but not runtime-tested. The existing service still uses its legacy watchdog; no live service was installed or migrated.
+
+
+## Direct supervisor integration checkpoint
+
+Commit 6ad8474a42d65f33d406448022b872c8ba063c47, Windows build 51765954953: 39/39 tests passed, zero warnings/errors. ServiceMain now supervises the application directly via OwnedProcess, reports running without waiting for logon, and receives session-change events from the control handler. Only a single unambiguous active session with a non-elevated token is accepted. Existing 10-second watchdog interval is reused for retry. Legacy registry path and legacy helper functions remain. Actual SCM startup/stop, cross-session launch, logoff cleanup, configuration ACLs and named instances remain unverified; do not deploy to live services yet.
