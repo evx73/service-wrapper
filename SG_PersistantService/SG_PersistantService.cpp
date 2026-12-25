@@ -13,6 +13,7 @@ version 2.0	Nov 2022
 #include "SG_PersistantService.h"
 #include "OwnedProcess.h"
 #include <sddl.h>
+#include <aclapi.h>
 #include <shlobj.h>
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
@@ -405,6 +406,39 @@ static std::wstring ConfigKey()
 // Conservative deployment policy: require an administrator-managed Program Files
 // installation. Reject reparse points along the path; ACLs must also be maintained
 // by the administrator (a custom writable Program Files subtree is not safe).
+static bool AdminControlledPath(const wchar_t* path)
+{
+    PSID owner = nullptr;
+    PACL acl = nullptr;
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (GetNamedSecurityInfoW(const_cast<wchar_t*>(path), SE_FILE_OBJECT,
+        OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+        &owner, nullptr, &acl, nullptr, &sd) != ERROR_SUCCESS) return false;
+    auto trusted = [](PSID sid) {
+        return IsWellKnownSid(sid, WinLocalSystemSid) ||
+            IsWellKnownSid(sid, WinBuiltinAdministratorsSid);
+    };
+    bool safe = owner && trusted(owner) && acl;
+    const DWORD writes = FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_EA |
+        FILE_WRITE_ATTRIBUTES | FILE_DELETE_CHILD | DELETE | WRITE_DAC | WRITE_OWNER |
+        GENERIC_WRITE | GENERIC_ALL;
+    for (DWORD i = 0; safe && i < acl->AceCount; ++i)
+    {
+        void* entry = nullptr;
+        if (!GetAce(acl, i, &entry)) { safe = false; break; }
+        const ACE_HEADER* header = static_cast<ACE_HEADER*>(entry);
+        if (header->AceFlags & INHERIT_ONLY_ACE) continue;
+        if (header->AceType == ACCESS_ALLOWED_ACE_TYPE)
+        {
+            const auto* ace = static_cast<ACCESS_ALLOWED_ACE*>(entry);
+            if ((ace->Mask & writes) && !trusted(const_cast<DWORD*>(&ace->SidStart))) safe = false;
+        }
+        else if (header->AceType != ACCESS_DENIED_ACE_TYPE) safe = false;
+    }
+    LocalFree(sd);
+    return safe;
+}
+
 static bool ProtectedInstallLocation(const wchar_t* module)
 {
     wchar_t root[MAX_PATH] = {};
@@ -419,7 +453,8 @@ static bool ProtectedInstallLocation(const wchar_t* module)
         pos = path.find(L'\\', pos);
         const std::wstring component = path.substr(0, pos);
         const DWORD attributes = GetFileAttributesW(component.c_str());
-        if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
+        if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+            !AdminControlledPath(component.c_str()))
             return false;
         if (pos == std::wstring::npos) break;
         ++pos;
