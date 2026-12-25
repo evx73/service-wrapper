@@ -33,8 +33,9 @@ jobs:
           Copy-Item $wrapper (Join-Path $dir 'wrapper.exe')
           $wrapper = Join-Path $dir 'wrapper.exe'
           try {
-            & $wrapper install $name background "$env:SystemRoot\System32\ping.exe" "$env:SystemRoot\System32" '-t 127.0.0.1'
-            if ($LASTEXITCODE -ne 0) { throw "Install failed: $LASTEXITCODE" }
+            $installArgs = "install $name background `"$env:SystemRoot\System32\ping.exe`" `"$env:SystemRoot\System32`" `"-t 127.0.0.1`"
+            $installer = Start-Process -FilePath $wrapper -ArgumentList $installArgs -Wait -PassThru
+            if ($installer.ExitCode -ne 0) { throw "Install failed: $($installer.ExitCode)" }
             Start-Service $name
             (Get-Service $name).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
             $service = Get-CimInstance Win32_Service -Filter "Name='$name'"
