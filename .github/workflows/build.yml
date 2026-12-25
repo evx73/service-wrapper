@@ -13,6 +13,20 @@ jobs:
       - uses: microsoft/setup-msbuild@v2
       - name: Build upstream service
         run: msbuild SG_PersistantService.sln /m /p:Configuration=Release /p:Platform=x64 /t:SG_PersistantService
+      - name: Build native tests
+        run: msbuild SG_PersistantService.sln /m /p:Configuration=Release /p:Platform=x64 /t:SG_PersistantService_Tests
+      - name: Run native tests
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -property installationPath
+          $runner = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe'
+          & $runner 'bin/x64/Release/SG_PersistantService.Tests.dll' /Platform:x64 /Logger:trx
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-test-results
+          path: TestResults/*.trx
       - uses: actions/upload-artifact@v4
         with:
           name: service-wrapper-baseline-x64
