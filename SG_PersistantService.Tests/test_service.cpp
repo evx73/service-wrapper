@@ -341,12 +341,17 @@ namespace SG_PersistantServiceTests
             Assert::AreEqual<DWORD>(NO_ERROR, CtrlHandlerEx(SERVICE_CONTROL_INTERROGATE, 0, NULL, NULL));
         }
 
-        TEST_METHOD(SessionLogoffClearsPreviousAppProcess)
+        TEST_METHOD(SessionLogoffSignalsSupervisor)
         {
-            hPrevAppProcess = reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(0x1234));
+            extern HANDLE sessionChanged;
+            sessionChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            Assert::IsNotNull(sessionChanged);
             DWORD result = CtrlHandlerEx(SERVICE_CONTROL_SESSIONCHANGE, WTS_SESSION_LOGOFF, NULL, NULL);
+            DWORD signaled = WaitForSingleObject(sessionChanged, 0);
+            CloseHandle(sessionChanged);
+            sessionChanged = nullptr;
             Assert::AreEqual<DWORD>(NO_ERROR, result);
-            Assert::IsNull(hPrevAppProcess);
+            Assert::AreEqual<DWORD>(WAIT_OBJECT_0, signaled);
         }
     };
 
