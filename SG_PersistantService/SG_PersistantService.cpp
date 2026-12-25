@@ -20,7 +20,6 @@ version 2.0	Nov 2022
 
 #define BUFFER_SIZE				1024
 #define DATETIME_BUFFER_SIZE	80
-#define LOG_FILE_NAME			L"log.txt"
 
 SERVICE_STATUS					serviceStatus;
 SERVICE_STATUS_HANDLE			hServiceStatus;
@@ -52,20 +51,13 @@ std::wstring GetExePath()
 }
 
 /**
- * WriteToLog() - writes formatted text into a log file, and on screen (console)
+ * WriteToLog() - writes formatted text to the console when available
  *
  * @param values - formatted text, such as L"The result is %d",result.
  * @return - none
  */
 void WriteToLog(LPCTSTR lpText, ...)
 {
-	FILE *fp;
-	wchar_t log_file[MAX_PATH]{L""};
-	if(wcscmp(log_file,L"") == NULL) 
-	{
-		wcscpy_s(log_file,GetExePath().c_str());
-		wcscat_s(log_file,LOG_FILE_NAME);
-	}
 	// find gmt time, and store in buf_time
 	time_t rawtime;
 	struct tm utcTime = {};
@@ -88,12 +80,6 @@ void WriteToLog(LPCTSTR lpText, ...)
 
 	swprintf(buffer_out, BUFFER_SIZE, L"%s %s\n", buf_time, buffer_in);
 
-	_wfopen_s(&fp, log_file, L"a,ccs=UTF-8");
-	if (fp)
-	{
-		fwprintf(fp, L"%s\n", buffer_out);
-		fclose(fp);
-	}
 	wcscat_s(buffer_out,L"\n");HANDLE stdOut = GetStdHandle(STD_OUTPUT_HANDLE);
 	if (stdOut != NULL && stdOut != INVALID_HANDLE_VALUE)
 	{
