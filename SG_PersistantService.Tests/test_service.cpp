@@ -385,6 +385,28 @@ namespace SG_PersistantServiceTests
             Assert::AreEqual<DWORD>(37, exitCode);
         }
 
+        TEST_METHOD(LaunchBackgroundChild)
+        {
+            wchar_t systemDir[MAX_PATH] = {};
+            Assert::IsTrue(GetSystemDirectoryW(systemDir, MAX_PATH) > 0);
+            const std::wstring executable = std::wstring(systemDir) + L"\\cmd.exe";
+            std::wstring command = BuildHostCommandLine(executable.c_str(), L"/d /c exit 42");
+            OwnedProcess owner;
+            Assert::IsTrue(owner.Launch(executable.c_str(), &command[0], systemDir, nullptr, nullptr));
+            Assert::AreEqual<DWORD>(WAIT_OBJECT_0, WaitForSingleObject(owner.Process(), 10000));
+            DWORD exitCode = 0;
+            Assert::IsTrue(GetExitCodeProcess(owner.Process(), &exitCode) != FALSE);
+            Assert::AreEqual<DWORD>(42, exitCode);
+        }
+
+        TEST_METHOD(LaunchRejectsMissingExecutable)
+        {
+            OwnedProcess owner;
+            Assert::IsFalse(owner.Launch(L"C:\\SG_PersistantService_no_such_host_918273.exe",
+                nullptr, nullptr, nullptr, nullptr));
+            Assert::IsNull(owner.Process());
+        }
+
         TEST_METHOD(JobCloseTerminatesOwnedChild)
         {
             wchar_t systemDir[MAX_PATH] = {};
