@@ -4,7 +4,9 @@ Native Windows C++ service wrapper, derived from [SG PersistantService](https://
 
 ## Current status
 
-Development build, not approved for production deployment. Windows x64 CI [run #62](https://github.com/evx73/service-wrapper/actions/runs/51783342627) passed 25 native tests, concurrent background lifecycle, protected registry ownership and writable-wrapper rejection tests. A disposable test on an active Windows desktop verified interactive launch as the intended user, child restart, stop cleanup and service deletion. Legacy log-file cleanup failed; file logging has been removed in a subsequent commit pending regression testing. Token elevation and logoff cleanup remain unverified.
+Verified Windows x64 build [#68](https://github.com/evx73/service-wrapper/actions/runs/51787031478) (source commit `ccc3fc1`). CI passed native tests, concurrent background lifecycle, protected registry ownership and writable-wrapper rejection. A disposable active-desktop test verified session 1 launch as the intended user, TokenElevation=0, automatic restart, synchronous stop, service deletion and directory removal. Logoff/session-transition behavior remains unverified. No live-service migration has been authorized.
+
+Download the `service-wrapper-x64` artifact from the linked workflow run. SHA-256 of the extracted executable: `7B950E0FFCF5C62143F2089494F117A926122C769342AEEE86F27000FBF97E75`. Corresponding source: [ccc3fc1](https://github.com/evx73/service-wrapper/tree/ccc3fc164d389e914f04073ea19b28cff54734b9).
 
 ## Usage
 
@@ -22,7 +24,7 @@ ARGS is one optional raw command-line string. Installation registers an automati
 
 ## Security restrictions
 
-Background applications run as LocalService. Interactive services use LocalSystem to obtain the ordinary non-elevated token of a single unambiguous active session. The installer requires the wrapper under Program Files with administrator-controlled ownership and permissions and rejects reparse-point descendants. Per-service registry configuration has a protected DACL granting SYSTEM and Administrators full access and LocalService read access. Install from an elevated terminal; protect the installation directory and executable before registering the service. Cross-session launch has been verified on an active Windows desktop; independent token-elevation and logoff validation remain outstanding.
+Background applications run as LocalService. Interactive services use LocalSystem to obtain the ordinary non-elevated token of a single unambiguous active session. The installer requires the wrapper under Program Files with administrator-controlled ownership and permissions and rejects reparse-point descendants. Per-service registry configuration has a protected DACL granting SYSTEM and Administrators full access and LocalService read access. Install from an elevated terminal; protect the installation directory and executable before registering the service. Cross-session launch and non-elevated token have been verified on an active Windows desktop; logoff/session-transition validation remains outstanding.
 
 ## Build
 
