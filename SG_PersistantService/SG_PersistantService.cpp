@@ -13,6 +13,8 @@ version 2.0	Nov 2022
 #include "SG_PersistantService.h"
 #include "OwnedProcess.h"
 #include <sddl.h>
+#include <shlobj.h>
+#pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "wevtapi.lib")
 
@@ -400,6 +402,31 @@ static std::wstring ConfigKey()
 {
     return L"SYSTEM\\CurrentControlSet\\Services\\" + instanceName + L"\\Parameters";
 }
+// Conservative deployment policy: require an administrator-managed Program Files
+// installation. Reject reparse points along the path; ACLs must also be maintained
+// by the administrator (a custom writable Program Files subtree is not safe).
+static bool ProtectedInstallLocation(const wchar_t* module)
+{
+    wchar_t root[MAX_PATH] = {};
+    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_PROGRAM_FILES, nullptr, SHGFP_TYPE_CURRENT, root)))
+        return false;
+    std::wstring prefix = std::wstring(root) + L"\\";
+    std::wstring path(module);
+    if (_wcsnicmp(path.c_str(), prefix.c_str(), prefix.size()) != 0 ||
+        path.find(L"..") != std::wstring::npos) return false;
+    for (size_t pos = prefix.size(); ; )
+    {
+        pos = path.find(L'\\', pos);
+        const std::wstring component = path.substr(0, pos);
+        const DWORD attributes = GetFileAttributesW(component.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
+            return false;
+        if (pos == std::wstring::npos) break;
+        ++pos;
+    }
+    return true;
+}
+
 static bool ValidInstanceName(const std::wstring& name)
 {
     return !name.empty() && name.size() <= 256 &&
@@ -424,7 +451,7 @@ int APIENTRY _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
         {
             wchar_t module[32768] = {};
             DWORD length = GetModuleFileNameW(nullptr, module, _countof(module));
-            if (length && length < _countof(module))
+            if (length && length < _countof(module) && ProtectedInstallLocation(module))
             {
                 std::wstring image = BuildQuotedServicePath(module) + L" run " + instanceName;
                 SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CREATE_SERVICE);
@@ -475,7 +502,7 @@ int APIENTRY _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
                 }
                 else result = GetLastError();
             }
-            else result = ERROR_INSUFFICIENT_BUFFER;
+            else result = ERROR_ACCESS_DENIED;
         }
         else result = ERROR_FILE_NOT_FOUND;
     }
