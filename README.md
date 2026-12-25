@@ -4,7 +4,7 @@ Native Windows C++ service wrapper, derived from [SG PersistantService](https://
 
 ## Current status
 
-Development build, not approved for production deployment. Windows x64 CI run [51769641586](https://github.com/evx73/service-wrapper/actions/runs/51769641586) passed 41 native tests, concurrent background service lifecycle tests, and interactive service startup/stop. Actual interactive child launch remains unverified.
+Development build, not approved for production deployment. Windows x64 CI [run #44](https://github.com/evx73/service-wrapper/actions/runs/51780839206) passed the native tests, concurrent background lifecycle, protected installation and writable-wrapper rejection tests. Interactive service startup and stop passed; actual interactive child launch remains unverified. Subsequent pruning builds are undergoing verification.
 
 ## Usage
 
@@ -22,7 +22,7 @@ ARGS is one optional raw command-line string. Installation registers an automati
 
 ## Security restrictions
 
-Background applications currently run as LocalSystem. Do not use this build with user-writable binaries, scripts, dependencies, working directories or configuration. In particular, do not point a LocalSystem service at a repository under a normal user's AppData. The installer does not yet enforce these restrictions. Interactive mode requests the ordinary non-elevated token of a single unambiguous active session; actual cross-session execution is not yet verified.
+Background applications run as LocalService. Interactive services use LocalSystem to obtain the ordinary non-elevated token of a single unambiguous active session. The installer requires the wrapper under Program Files with administrator-controlled ownership and permissions and rejects reparse-point descendants. Per-service registry configuration has a protected DACL granting SYSTEM and Administrators full access and LocalService read access. Install from an elevated terminal; protect the installation directory and executable before registering the service. Actual cross-session execution remains unverified.
 
 ## Build
 
@@ -42,16 +42,3 @@ This project is licensed under the **GNU Lesser General Public License v2.1**. S
 - **Repository:** [github.com/securedglobe/PersistantService](https://github.com/securedglobe/PersistantService)
 
 ---
-
-## Related projects
-
-SG PersistantService is a **standalone Windows utility**. It is not wired to other Secured Globe products (e.g. Scrubber, SG_SqliteServer) in this repository, but it can be used to keep any Win32 desktop executable running persistently by substituting your application's path in the install command.
-
-## Unit tests
-
-`SG_PersistantService.Tests` is a Visual Studio C++ unit-test project. It calls the production helpers (service name and command-line parsing, registry string I/O, status reporting, and window-message handling) and does not install or start the Windows service.
-
-```powershell
-msbuild SG_PersistantService.Tests\SG_PersistantService.Tests.vcxproj /p:Configuration=Debug /p:Platform=x64
-vstest.console SG_PersistantService.Tests\bin\x64\Debug\SG_PersistantService.Tests.dll
-```
